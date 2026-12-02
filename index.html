@@ -572,15 +572,18 @@ let REMOTE=null;
 const REPO=(()=>{const m=location.hostname.match(/^([^.]+)\.github\.io$/);const r=location.pathname.split('/').filter(Boolean)[0];return m?m[1]+'/'+(r||'moa'):'wwhhkk1377-tech/moa'})();
 function rkey(t){if(!REMOTE)return null;t=String(t||'').toUpperCase().trim();if(REMOTE.idx[t])return t;if(/^\d{6}$/.test(t)){if(REMOTE.idx[t+'.KS'])return t+'.KS';if(REMOTE.idx[t+'.KQ'])return t+'.KQ'}const a={'NDX':'^NDX','SPX':'^GSPC','VIX':'^VIX','KOSPI':'^KS11','KOSDAQ':'^KQ11'}[t];if(a&&REMOTE.idx[a])return a;if(REMOTE.idx['^'+t])return'^'+t;const b=t.replace('.','-');return REMOTE.idx[b]?b:null}
 function rmeta(k){const x=REMOTE.idx[k];return{name:x.n&&x.n!==k?x.n+' ('+k+')':k,unit:x.cur==='KRW'?'₩':(k[0]==='^'?'pt':'$'),kind:k[0]==='^'?'index':'price',src:'Yahoo',cur:x.cur,at:REMOTE.at,n:0,first:x.f,last:x.l,lastV:x.lc,prev:0,prevV:x.pc,chunks:1,rp:x.p}}
+let QUOTES=null;
+async function loadQuotes(){if(!REMOTE)return;try{const r=await fetch('https://raw.githubusercontent.com/'+REPO+'/quotes/quotes.json?t='+Math.floor(Date.now()/6e4),{cache:'no-cache'});if(!r.ok)return;const j=await r.json();if(j&&j.q){QUOTES=j;if(cur==='assets'||cur==='rebalance')render()}}catch(e){}}
+const kst=sec=>{const d=new Date(sec*1000+9*3600e3);return{d:d.getUTCFullYear()*1e4+(d.getUTCMonth()+1)*100+d.getUTCDate(),t:p2(d.getUTCHours())+':'+p2(d.getUTCMinutes())}};
 async function initRemote(){try{const r=await fetch('data/index.json',{cache:'no-cache'});if(!r.ok)return;const j=await r.json();if(!j||!Array.isArray(j.tickers))return;
   REMOTE={idx:{},at:Date.parse(j.at)||Date.now()};for(const x of j.tickers)REMOTE.idx[x.t]=x;
   for(const k of Object.keys(S.series))if(S.series[k].rp&&REMOTE.idx[k])S.series[k]=rmeta(k);
   try{const m=await(await fetch('data/macro.json',{cache:'no-cache'})).json();for(const[k,v]of Object.entries(m.series||{})){if(!v.d||v.d.length<1)continue;const info=META[k]||{name:k,unit:'',kind:'level'};const n=v.d.length;SER[k]={d:v.d,c:v.c};TS.delete(k);S.series[k]={name:info.name,unit:info.unit,kind:info.kind,src:v.src||(k==='FG'?'CNN':'FRED'),cur:'USD',at:REMOTE.at,n,first:v.d[0],last:v.d[n-1],lastV:v.c[n-1],prev:n>1?v.d[n-2]:0,prevV:n>1?v.c[n-2]:NaN,chunks:1,rm:1}}}catch(e){}
-  render()}catch(e){}}
+  render();loadQuotes();setInterval(loadQuotes,5*60e3)}catch(e){}}
 
 /* ---------- portfolio math ---------- */
 const rate=()=>S.fx.rate>0?S.fx.rate:1330;
-function curPrice(h){const rk=h.ticker&&rkey(h.ticker);if(rk){const x=REMOTE.idx[rk];if(x.cur===h.cur&&x.l>(h.pd||0)&&x.lc>0)return{v:x.lc,d:x.l,src:'종가'}}const m=h.ticker&&S.series[h.ticker];if(m&&m.kind==='price'&&m.cur===h.cur&&m.last>(h.pd||0)&&m.lastV>0)return{v:m.lastV,d:m.last,src:'종가'};return{v:h.price,d:h.pd,src:h.ps||''}}
+function curPrice(h){const rk=h.ticker&&rkey(h.ticker);if(rk){const x=REMOTE.idx[rk];const qq=QUOTES&&QUOTES.q[rk];if(qq&&x.cur===h.cur&&qq[0]>0){const k=kst(qq[1]);if(k.d>=(h.pd||0)&&qq[1]*1000>Date.parse(dISO(x.l)))return{v:qq[0],d:k.d,src:'시세',tm:k.t}}if(x.cur===h.cur&&x.l>(h.pd||0)&&x.lc>0)return{v:x.lc,d:x.l,src:'종가'}}const m=h.ticker&&S.series[h.ticker];if(m&&m.kind==='price'&&m.cur===h.cur&&m.last>(h.pd||0)&&m.lastV>0)return{v:m.lastV,d:m.last,src:'종가'};return{v:h.price,d:h.pd,src:h.ps||''}}
 function calc(){const fx=rate();let inv=0,cost=0,pl=0,plCost=0;
   const rows=S.holdings.map(h=>{const p=curPrice(h);const k=h.cur==='USD'?fx:1;const val=h.qty*p.v,c=h.avg>0?h.qty*h.avg:0;const vK=val*k,cK=c*k;const has=c>0&&p.v>0;const plK=has?vK-cK:0;inv+=vK;cost+=cK;if(has){pl+=plK;plCost+=cK}return{h,p,val,c,vK,cK,plK,plR:has?val/c-1:NaN,has,w:0}});
   const cashK=S.cash.KRW+S.cash.USD*fx,total=inv+cashK;for(const r of rows)r.w=total>0?r.vK/total:0;
@@ -717,7 +720,7 @@ function renderAssets(){const P=calc(),c=S.view.ccy,fx=P.fx,D=v=>c==='USD'?v/fx:
   <p class="foot">달러 자산은 위 환율로 원화로 바꿔 더해요. 손익은 종목 통화의 평균단가 기준이에요.</p></div>`;
   $('#v-assets').innerHTML=h}
 function holdRow(r,c,fx,vis){const h=r.h,D=v=>c==='USD'?v/fx:v;const col=vis.has(h.id)&&h.slot>=0&&h.slot<8?SLOT[h.slot]:'var(--other)';
-  const pr=r.p.v>0?(h.cur==='USD'?usd(r.p.v):won(r.p.v))+(r.p.src==='종가'?' ('+dMD(r.p.d)+' 종가)':''):'현재가 없음';
+  const pr=r.p.v>0?(h.cur==='USD'?usd(r.p.v):won(r.p.v))+(r.p.src==='종가'?' ('+dMD(r.p.d)+' 종가)':r.p.src==='시세'?' ('+dMD(r.p.d)+' '+r.p.tm+')':''):'현재가 없음';
   const sub=[h.name&&h.ticker?h.ticker:'',shares(h.qty)+'주',pr].filter(Boolean).join(' · ');
   return`<li><button class="row" type="button" data-act="edit" data-id="${esc(h.id)}"><span class="sw" style="--c:${col}"></span><span class="nm"><b>${esc(h.name||h.ticker||'이름 없음')}</b><small>${esc(sub)}</small></span><span class="fig"><b>${esc(money(D(r.vK),c))}</b>${r.has?`<small class="${dir(r.plK)}">${esc(smoney(D(r.plK),c))} (${pct(r.plR*100)})</small>`:'<small class="mute">평단 없음</small>'}</span></button></li>`}
 
