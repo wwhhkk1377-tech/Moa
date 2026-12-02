@@ -182,6 +182,17 @@ h2 small{font-size:15px;color:var(--ink3);font-weight:650;margin-left:3px}
 
 /* mdd */
 .srch{display:flex;gap:8px;margin-top:16px}.srch input{flex:1}
+.rsis{display:grid;gap:10px}
+.rrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;width:100%;padding:14px 16px 10px;border:1px solid var(--rule2);border-radius:16px;background:var(--bg);text-align:left}
+.rn b{display:block;font-weight:700}.rn small{display:block;font-size:13px;color:var(--ink3)}
+.rval{text-align:right}.rval b{font-size:26px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.rval small{display:block;font-size:13px;font-weight:700}
+.rmeter{grid-column:1/-1;position:relative;height:10px;border-radius:5px;background:var(--field);margin-top:8px}
+.rmeter .lo{position:absolute;left:0;width:30%;top:0;bottom:0;border-radius:5px 0 0 5px;background:var(--neg);opacity:.22}
+.rmeter .hi{position:absolute;right:0;width:30%;top:0;bottom:0;border-radius:0 5px 5px 0;background:var(--pos);opacity:.22}
+.rmeter b{position:absolute;top:-3px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px var(--bg)}
+.rscale{grid-column:1/-1;position:relative;height:16px;font-size:13px;color:var(--ink3)}
+.rscale em{position:absolute;font-style:normal;transform:translateX(-50%)}.rscale em:first-child{transform:none}.rscale em:last-child{transform:translateX(-100%)}
+.chart .zlo{fill:var(--neg);opacity:.08}.chart .zhi{fill:var(--pos);opacity:.08}
 .chips-row{display:flex;gap:8px;overflow-x:auto;padding:16px 0 4px;scrollbar-width:none}
 .chips-row::-webkit-scrollbar{display:none}
 .chips-row .chip{flex:none}
@@ -626,6 +637,7 @@ const median=a=>{const b=a.slice().sort((x,y)=>x-y),m=b.length>>1;return b.lengt
 function mddStats(Y,lastD){const ly=Math.floor(lastD/1e4),inProg=ly===Math.floor(tInt()/1e4);const done=Y.filter(r=>r.n>=20&&!(inProg&&r.y===ly));const md=done.map(r=>r.mdd),mr=done.map(r=>r.mru);
   return{inProg,done,avgMdd:md.length?mean(md):NaN,avgMru:mr.length?mean(mr):NaN,medMdd:md.length?median(md):NaN,medMru:mr.length?median(mr):NaN,worst:done.reduce((a,r)=>!a||r.mdd<a.mdd?r:a,null)}}
 function rsi(c,n=14){const L=c.length;if(L<n+1)return NaN;const s=Math.max(1,L-600);let g=0,l=0;for(let i=s;i<s+n;i++){const ch=c[i]-c[i-1];if(ch>0)g+=ch;else l-=ch}g/=n;l/=n;for(let i=s+n;i<L;i++){const ch=c[i]-c[i-1];g=(g*(n-1)+(ch>0?ch:0))/n;l=(l*(n-1)+(ch<0?-ch:0))/n}return l===0?100:100-100/(1+g/l)}
+function rsiArr(c,n=14){const L=c.length,out=new Array(L).fill(NaN);if(L<n+1)return out;let g=0,l=0;for(let i=1;i<=n;i++){const ch=c[i]-c[i-1];if(ch>0)g+=ch;else l-=ch}g/=n;l/=n;out[n]=l===0?100:100-100/(1+g/l);for(let i=n+1;i<L;i++){const ch=c[i]-c[i-1];g=(g*(n-1)+(ch>0?ch:0))/n;l=(l*(n-1)+(ch<0?-ch:0))/n;out[i]=l===0?100:100-100/(1+g/l)}return out}
 function techStats(k){const m=S.series[k],s=SER[k];if(!m||!s)return null;const ck=k+'|'+m.at;if(TS.has(ck))return TS.get(ck);const c=s.c,L=c.length,last=c[L-1];let sma=NaN;if(L>=200){let a=0;for(let i=L-200;i<L;i++)a+=c[i];sma=a/200}let hi=-Infinity;for(let i=Math.max(0,L-252);i<L;i++)if(c[i]>hi)hi=c[i];const r={rsi:rsi(c),sma,gap:Number.isFinite(sma)?(last/sma-1)*100:NaN,dd52:(last/hi-1)*100};TS.set(ck,r);return r}
 function rsiZone(v){return!Number.isFinite(v)?null:v>=70?{l:'과매수',z:'var(--pos)'}:v<=30?{l:'과매도',z:'var(--neg)'}:{l:'중립',z:'var(--ink3)'}}
 function zoneOf(k,v){const z=(META[k]||{}).zone;if(!Number.isFinite(v))return null;
@@ -777,6 +789,7 @@ function renderMarket(){const v=$('#v-market');const has=FRED_IDS.some(k=>S.seri
   let h=`<div class="wrap"><div class="page-head"><h1>시장 지표</h1><p class="lede">${REMOTE&&has?`매일 아침 자동 업데이트 · 최근 ${esc(dYMD(latest))} · 야후·FRED·CNN`:has?`FRED 데이터 ${esc(dYMD(latest))}까지 · ${esc(dYMD(tInt(new Date(at))))} 가져옴`:'미국 연준(FRED) 공개 데이터로 지표를 채워요.'}</p></div>`;
   h+=REMOTE&&has?'':has?`<div class="refresh"><a class="btn sm soft" href="${FRED_ALL}" target="_blank" rel="noopener">FRED 새로 받기 ↗</a><button class="btn sm" type="button" data-act="import" data-ctx="market">받은 파일 가져오기</button></div>`:`<div class="cta"><b>지표를 한 번에 채워요</b><p>나스닥100, S&P500, VIX, 미 국채금리, 장단기 금리차, 하이일드, 유가, 원/달러를 파일 하나로 받아요. 10초면 돼요.</p><div class="btns"><a class="btn soft sm" href="${FRED_ALL}" target="_blank" rel="noopener">① FRED 파일 받기 ↗</a><button class="btn primary sm" type="button" data-act="import" data-ctx="market">② 받은 파일 고르기</button></div></div>`;
   h+=`<section class="sec"><div class="sec-head"><h2>증시</h2></div><div class="idx">${['NASDAQ100','SP500'].map(idxBlock).join('')}</div></section>`;
+  h+=`<section class="sec"><div class="sec-head"><h2>과매수 · 과매도</h2><small class="mute">RSI(14) · 일봉 종가</small></div><div class="rsis">${['NASDAQ100','SP500'].map(rsiRow).join('')}</div><p class="foot" style="margin-top:10px">RSI 30 이하는 과매도, 70 이상은 과매수로 봐요. 누르면 추이가 보여요.</p></section>`;
   for(const[g,ks]of GROUPS)h+=`<section class="sec"><div class="sec-head"><h2>${esc(g)}</h2></div><ul class="board">${ks.map(boardRow).join('')}</ul></section>`;
   h+=`<p class="foot">FRED는 세인트루이스 연방준비은행의 공개 경제 데이터예요. 공포·탐욕 지수와 선행 PER은 공개 파일이 없어 직접 입력해요. 변동은 바로 전 관측치와 비교해요.</p></div>`;
   v.innerHTML=h;
@@ -785,6 +798,18 @@ function idxBlock(k){const m=S.series[k],info=META[k];if(!m)return`<button class
   const ch=chgOf(k,m),st=techStats(k),rz=st?rsiZone(st.rsi):null;
   return`<button class="ib" type="button" data-act="ind" data-k="${k}"><span class="ib-n">${esc(info.name)}</span><span class="ib-d">${dYMD(m.last)} 종가${m.src?' · '+esc(m.src):''}</span><span class="ib-v"><b>${esc(fmtV(k,m.lastV))}</b>${ch?`<small class="${dir(ch.v)}">${esc(ch.t)}</small>`:''}</span>${SER[k]?spark(SER[k],252):'<span class="spark"></span>'}
   <span class="mini"><span><span class="k">RSI(14)</span><span class="v">${st?nf(st.rsi,1):'—'}${rz?`<small>${rz.l}</small>`:''}</span></span><span><span class="k">200일선</span><span class="v">${st&&Number.isFinite(st.sma)?nf(st.sma,0):'—'}</span></span><span><span class="k">200일선 괴리</span><span class="v ${st?dir(st.gap):''}">${st?pct(st.gap,2):'—'}</span></span></span></button>`}
+function rsiRow(k){const m=S.series[k],st=m?techStats(k):null,v=st?st.rsi:NaN,z=rsiZone(v);
+  return`<button class="rrow" type="button" data-act="rsi" data-k="${k}"><span class="rn"><b>${esc(META[k].name)}</b><small>${m?esc(dMD(m.last))+' 기준':'데이터 없음'}</small></span><span class="rval"><b>${Number.isFinite(v)?nf(v,1):'—'}</b><small${z?` style="color:${z.z}"`:''}>${z?z.l:''}</small></span><span class="rmeter" aria-hidden="true"><i class="lo"></i><i class="hi"></i>${Number.isFinite(v)?`<b style="left:${clamp(v,0,100).toFixed(1)}%"></b>`:''}</span><span class="rscale" aria-hidden="true"><em style="left:0">0</em><em style="left:30%">30</em><em style="left:70%">70</em><em style="left:100%">100</em></span></button>`}
+function rsiSheet(k){const info=META[k];DET={k,per:'1y',rsi:true};
+  openSheet({title:info.name+' RSI(14)',body:`<div class="d-head" id="d-head"></div>${segHTML('per',[['3m','3개월'],['6m','6개월'],['1y','1년'],['5y','5년'],['all','전체']],'1y','full')}<p class="readout" id="d-ro"></p><div class="chart" id="d-fig"><svg aria-hidden="true"></svg></div><dl class="d-stats" id="d-stats"></dl><p class="desc">RSI는 최근 14일 동안 오른 폭과 내린 폭을 비교한 0~100 지표예요. 30 이하면 많이 눌린 과매도, 70 이상이면 많이 오른 과매수로 봐요. 지수가 오래 강세면 70 위에 오래 머물기도 해서, 단독 매매 신호로 쓰기엔 한계가 있어요.</p>`,
+   foot:'',onMount(){getSeries(k).then(()=>{if(DET&&DET.k===k)drawRsi()})},onClose(){DET=null;if(detRO){detRO.disconnect();detRO=null}}})}
+function drawRsi(){if(!DET)return;const k=DET.k,s=SER[k],fig=$('#d-fig');if(!s||!fig)return;const r=rsiArr(s.c);const per=PERIODS.find(p=>p[0]===DET.per)||PERIODS[3];
+  let st=14;if(per[2]){const ld=s.d[s.d.length-1];let y=Math.floor(ld/1e4),mo=Math.floor(ld/100)%100-per[2];while(mo<=0){mo+=12;y--}const cut=y*1e4+mo*100+ld%100;while(st<s.d.length-1&&s.d[st]<cut)st++}
+  const d=s.d.slice(st),c=r.slice(st);const last=c[c.length-1],z=rsiZone(last);
+  $('#d-head').innerHTML=`<b>${nf(last,1)}</b>${z?`<span style="color:${z.z}">${z.l}</span>`:''}<small>${esc(dISO(d[d.length-1]))} · 지수 ${esc(fmtV(k,s.c[s.c.length-1]))}</small>`;
+  lineChart(fig,d,c,v=>'RSI '+nf(v,1),$('#d-ro'),{fixed:true});
+  let mn=Infinity,mx=-Infinity,lo=0,hi=0,lastLo=0,lastHi=0;for(let i=0;i<c.length;i++){const v=c[i];if(v<mn)mn=v;if(v>mx)mx=v;if(v<=30){lo++;lastLo=d[i]}if(v>=70){hi++;lastHi=d[i]}}
+  $('#d-stats').innerHTML=`<div><dt>기간 최고</dt><dd>${nf(mx,1)}</dd></div><div><dt>기간 최저</dt><dd>${nf(mn,1)}</dd></div><div><dt>과매도(30↓) 일수</dt><dd>${nf(lo)}일${lastLo?' <small class="mute">최근 '+dYMD(lastLo)+'</small>':''}</dd></div><div><dt>과매수(70↑) 일수</dt><dd>${nf(hi)}일${lastHi?' <small class="mute">최근 '+dYMD(lastHi)+'</small>':''}</dd></div>`}
 function boardRow(k){const m=S.series[k],info=infoOf(k);const z=m?zoneOf(k,m.lastV):null;const ch=m?chgOf(k,m):null;const st=!META[k]&&m?techStats(k):null;
   const sub=m?[dYMD(m.last),z?z.l:'',st&&Number.isFinite(st.rsi)?'RSI '+nf(st.rsi,0):''].filter(Boolean).join(' · '):(info.manual?'눌러서 입력':'데이터 없음');
   return`<li><button class="brow" type="button" data-act="ind" data-k="${esc(k)}"><span class="bn"><b>${esc(info.name)}</b><small>${z?`<i class="zd" style="--z:${z.z}"></i>`:''}${esc(sub)}</small></span>${m&&SER[k]?spark(SER[k],90):'<span class="spark"></span>'}<span class="bv"><b>${m?esc(fmtV(k,m.lastV)):'—'}</b><small class="${ch?dir(ch.v):'mute'}">${ch?esc(ch.t):m?'':info.manual?'입력':''}</small></span></button></li>`}
@@ -811,22 +836,22 @@ function drawDetail(){if(!DET)return;const k=DET.k,s=SER[k],fig=$('#d-fig');if(!
   if(['index','price'].includes(infoOf(k).kind)){const t=techStats(k);if(t)x+=`<div><dt>RSI(14)</dt><dd>${nf(t.rsi,1)} ${esc((rsiZone(t.rsi)||{}).l||'')}</dd></div><div><dt>200일선 괴리</dt><dd class="${dir(t.gap)}">${pct(t.gap,2)}</dd></div><div><dt>52주 고점 대비</dt><dd class="${dir(t.dd52)}">${pct(t.dd52,2)}</dd></div><div><dt>관측치</dt><dd>${nf(c.length)}개</dd></div>`}
   $('#d-stats').innerHTML=x}
 function niceTicks(mn,mx,n){const span=mx-mn,raw=span/n,mag=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/mag,st=(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*mag;const a=Math.floor(mn/st)*st,b=Math.ceil(mx/st)*st,t=[];for(let v=a;v<=b+st*1e-6;v+=st)t.push(+v.toFixed(10));return{t,st}}
-function lineChart(fig,d,c,fmt,ro){const svg=fig.querySelector('svg');const n=c.length;if(!n)return;
+function lineChart(fig,d,c,fmt,ro,opt){opt=opt||{};const svg=fig.querySelector('svg');const n=c.length;if(!n)return;
   const draw=()=>{const W=fig.clientWidth,H=fig.clientHeight;if(W<40||H<40)return;const L=4,R=W<420?54:64,T=10,B=24,pw=W-L-R,ph=H-T-B;
     let mn=Infinity,mx=-Infinity;for(const v of c){if(v<mn)mn=v;if(v>mx)mx=v}if(mn===mx){const e=Math.abs(mn)*0.01||1;mn-=e;mx+=e}
-    const tk=niceTicks(mn,mx,4),y0=tk.t[0],y1=tk.t[tk.t.length-1];const dp=tk.st>=1?0:Math.min(4,Math.ceil(-Math.log10(tk.st)));
+    const tk=opt.fixed?{t:[0,30,50,70,100],st:10}:niceTicks(mn,mx,4),y0=tk.t[0],y1=tk.t[tk.t.length-1];const dp=tk.st>=1?0:Math.min(4,Math.ceil(-Math.log10(tk.st)));
     const X=i=>L+(n>1?i/(n-1)*pw:pw/2),Y=v=>T+(1-(v-y0)/(y1-y0))*ph;
     let idx=[];const B2=Math.max(1,Math.floor(pw));if(n>B2*2){for(let b=0;b<B2;b++){const s=Math.floor(b*n/B2),e=Math.max(s+1,Math.floor((b+1)*n/B2));let mi=s,ma=s;for(let i=s;i<e&&i<n;i++){if(c[i]<c[mi])mi=i;if(c[i]>c[ma])ma=i}if(mi===ma)idx.push(mi);else if(mi<ma)idx.push(mi,ma);else idx.push(ma,mi)}if(idx[idx.length-1]!==n-1)idx.push(n-1)}else idx=Array.from({length:n},(_,i)=>i);
     const line=idx.map((i,j)=>(j?'L':'M')+X(i).toFixed(1)+' '+Y(c[i]).toFixed(1)).join('');
-    let g='';const u=fmt===null?'':'';for(const t of tk.t){const y=Y(t).toFixed(1);g+=`<line class="gl" x1="${L}" x2="${L+pw}" y1="${y}" y2="${y}"/><text class="yt" x="${W-2}" y="${(+y+4.5).toFixed(1)}" text-anchor="end">${esc(tickLabel(t,dp))}</text>`}
+    let g='';const u=fmt===null?'':'';if(opt.fixed){g+=`<rect class="zlo" x="${L}" y="${Y(30).toFixed(1)}" width="${pw}" height="${(Y(0)-Y(30)).toFixed(1)}"/><rect class="zhi" x="${L}" y="${Y(100).toFixed(1)}" width="${pw}" height="${(Y(70)-Y(100)).toFixed(1)}"/>`}for(const t of tk.t){const y=Y(t).toFixed(1);g+=`<line class="gl" x1="${L}" x2="${L+pw}" y1="${y}" y2="${y}"/><text class="yt" x="${W-2}" y="${(+y+4.5).toFixed(1)}" text-anchor="end">${esc(tickLabel(t,dp))}</text>`}
     svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
-    svg.innerHTML=`${g}<text class="xt" x="${L}" y="${H-5}">${dISO(d[0])}</text><text class="xt" x="${L+pw}" y="${H-5}" text-anchor="end">${dISO(d[n-1])}</text><path class="ar" d="${line}L${X(n-1).toFixed(1)} ${T+ph}L${X(0).toFixed(1)} ${T+ph}Z"/><path class="ln" d="${line}"/><line class="xh" y1="${T}" y2="${T+ph}" x1="-20" x2="-20"/><circle class="dot" r="4.5"/><rect class="hit" x="${L}" y="0" width="${pw}" height="${H}"/>`;
+    svg.innerHTML=`${g}<text class="xt" x="${L}" y="${H-5}">${dISO(d[0])}</text><text class="xt" x="${L+pw}" y="${H-5}" text-anchor="end">${dISO(d[n-1])}</text>${opt.fixed?'':`<path class="ar" d="${line}L${X(n-1).toFixed(1)} ${T+ph}L${X(0).toFixed(1)} ${T+ph}Z"/>`}<path class="ln" d="${line}"/><line class="xh" y1="${T}" y2="${T+ph}" x1="-20" x2="-20"/><circle class="dot" r="4.5"/><rect class="hit" x="${L}" y="0" width="${pw}" height="${H}"/>`;
     fig._g={L,pw,X,Y};show(n-1)};
   const show=i=>{const g=fig._g;if(!g)return;const xh=svg.querySelector('.xh'),dot=svg.querySelector('.dot');const x=g.X(i).toFixed(1);if(xh){xh.setAttribute('x1',i===n-1?-20:x);xh.setAttribute('x2',i===n-1?-20:x)}if(dot){dot.setAttribute('cx',x);dot.setAttribute('cy',g.Y(c[i]).toFixed(1))}if(ro)ro.textContent=dISO(d[i])+' · '+fmt(c[i])};
   const pick=e=>{const g=fig._g;if(!g)return;const r=fig.getBoundingClientRect();const i=Math.round(clamp((e.clientX-r.left-g.L)/g.pw,0,1)*(n-1));show(i)};
   fig.onpointermove=pick;fig.onpointerdown=pick;fig.onpointerleave=()=>show(n-1);
   if(detRO)detRO.disconnect();detRO=new ResizeObserver(draw);detRO.observe(fig);draw()}
-function tickLabel(t,dp){const u=DET?infoOf(DET.k).unit:'';if(u==='bp')return nf(t*100,0);return nf(t,Math.abs(t)>=1000?0:dp)}
+function tickLabel(t,dp){if(DET&&DET.rsi)return nf(t,0);const u=DET?infoOf(DET.k).unit:'';if(u==='bp')return nf(t*100,0);return nf(t,Math.abs(t)>=1000?0:dp)}
 
 /* ---------- sheets: holdings, cash, fx ---------- */
 function holdSheet(id){const h0=id?S.holdings.find(x=>x.id===id):null;if(id&&!h0)return;const h=h0||{name:'',ticker:'',cur:'USD',cls:'주식',qty:0,avg:0,price:0};
@@ -960,7 +985,7 @@ function onSeg(name,v){switch(name){
   case'rb-mode':S.rb.mode=v==='buy'?'buy':'full';save();rbUpdate();break;
   case'rb-frac':S.rb.frac=v==='frac';save();rbUpdate();break;
   case'rb-depccy':S.rb.depCcy=v==='USD'?'USD':'KRW';save();rbUpdate();break;
-  case'per':if(DET){DET.per=v;drawDetail()}break;
+  case'per':if(DET){DET.per=v;if(DET.rsi)drawRsi();else drawDetail()}break;
   case'h-cur':hPrev();break}}
 function mddSearch(q){const msg=$('#mdd-msg');const t=keyOf(q);if(!t)return;const k=rkey(q);
   if(!k){if(msg)msg.innerHTML=`<b>${esc(t)}</b>는 아직 목록에 없어요. <a href="https://github.com/${REPO}/issues/new?title=${encodeURIComponent('add: '+t)}&body=${encodeURIComponent('앱에서 추가 요청')}" target="_blank" rel="noopener">추가 요청 ↗</a> (열린 화면에서 Submit을 누르면 몇 분 뒤 생겨요)`;return}
@@ -980,7 +1005,7 @@ const ACT={
  yr:a=>{const o=a.getAttribute('aria-expanded')==='true';a.setAttribute('aria-expanded',String(!o));const d=a.nextElementSibling;if(d)d.hidden=o},
  'mdd-tbl':()=>{S.ui.tbl=!S.ui.tbl;save();renderMdd()},'mdd-copy':mddCopy,
  'ser-retry':a=>{failedSer.delete(a.dataset.k);render()},
- ind:a=>indSheet(a.dataset.k),'man-save':manSave,
+ ind:a=>indSheet(a.dataset.k),rsi:a=>rsiSheet(a.dataset.k),'man-save':manSave,
  'bk-file':bkFile,'bk-copy':()=>copyText(backupText()),'rs-paste':rsPaste,'rs-go':()=>restore(($('#rs-text')||{}).value),
  'ser-del':a=>serDel(a.dataset.k),reset:resetAll,
  'ask-yes':()=>{const r=sheetCtx&&sheetCtx.ask;if(sheetCtx)sheetCtx.onClose=null;closeSheet();if(r)r(true)},'ask-no':()=>closeSheet()};
