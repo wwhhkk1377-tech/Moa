@@ -1,0 +1,54 @@
+name: 데이터 업데이트
+
+on:
+  schedule:
+    - cron: '30 22 * * 1-5'   # 한국시간 화~토 07:30 (미국 장 마감 후)
+  workflow_dispatch:
+  push:
+    branches: [main]
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name != 'issues' || startsWith(github.event.issue.title, 'add:')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 요청한 티커 추가
+        if: github.event_name == 'issues'
+        env:
+          TITLE: ${{ github.event.issue.title }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$TITLE" | sed 's/^add://' | tr ',; ' '\n\n\n' | tr '[:lower:]' '[:upper:]' | grep -E '^\^?[A-Z0-9][A-Z0-9.-]{0,14}$' >> tickers.txt || true
+          git config user.name "github-actions[bot]"; git config user.email "41898499+github-actions[bot]@users.noreply.github.com"
+          git add tickers.txt && git commit -m "티커 추가: $TITLE" && git push || true
+          gh issue close ${{ github.event.issue.number }} --comment "추가했어요. 몇 분 뒤 앱에서 다시 검색해 보세요." || true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install yfinance pandas lxml requests
+      - name: 데이터 받기
+        run: python collector/build.py
+      - name: 사이트 만들기
+        run: cp index.html .nojekyll site/ 2>/dev/null || cp index.html site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

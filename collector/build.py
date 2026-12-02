@@ -1,0 +1,101 @@
+"""매일 일봉 종가(분할 반영, 배당 미반영)와 지표를 받아 site/data 에 JSON으로 저장."""
+import io, json, os, re, sys, time, datetime as dt
+import pandas as pd, requests, yfinance as yf
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'site', 'data')
+os.makedirs(os.path.join(OUT, 'px'), exist_ok=True)
+UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36'}
+
+def fname(t):
+    return re.sub(r'[^A-Za-z0-9._-]', '_', t.replace('^', 'IDX_'))
+
+def universe():
+    names = {}
+    for path in (os.path.join(ROOT, 'collector', 'etfs.txt'), os.path.join(ROOT, 'tickers.txt')):
+        if not os.path.exists(path): continue
+        for line in open(path, encoding='utf-8'):
+            line = line.strip()
+            if not line or line.startswith('#'): continue
+            t, _, n = line.partition('|')
+            t = t.strip().upper()
+            if re.fullmatch(r'\^?[A-Z0-9][A-Z0-9.\-]{0,14}', t): names.setdefault(t, n.strip() or t)
+    for url, tcol, ncol in (('https://en.wikipedia.org/wiki/List_of_S%26P_500_companies', 'Symbol', 'Security'),
+                            ('https://en.wikipedia.org/wiki/Nasdaq-100', 'Ticker', 'Company')):
+        try:
+            html = requests.get(url, headers=UA, timeout=30).text
+            for tb in pd.read_html(io.StringIO(html)):
+                if tcol in tb.columns and ncol in tb.columns:
+                    for t, n in zip(tb[tcol], tb[ncol]):
+                        t = str(t).strip().upper().replace('.', '-')
+                        if t and t != 'NAN': names.setdefault(t, str(n))
+                    break
+        except Exception as e:
+            print('universe source failed', url, e, file=sys.stderr)
+    return names
+
+def ymd(idx):
+    return [int(d.strftime('%Y%m%d')) for d in idx]
+
+def fetch_prices(tickers):
+    got = {}
+    for i in range(0, len(tickers), 40):
+        batch = tickers[i:i + 40]
+        for attempt in range(3):
+            try:
+                df = yf.download(batch, period='max', interval='1d', auto_adjust=False, actions=False,
+                                 group_by='ticker', threads=True, progress=False)
+                break
+            except Exception as e:
+                print('retry', batch[0], e, file=sys.stderr); time.sleep(10 * (attempt + 1)); df = None
+        if df is None or df.empty: continue
+        for t in batch:
+            try:
+                s = (df[t]['Close'] if isinstance(df.columns, pd.MultiIndex) else df['Close']).dropna()
+                s = s[s > 0]
+                if len(s) >= 2: got[t] = s
+            except Exception:
+                pass
+        time.sleep(1.5)
+    return got
+
+def main():
+    names = universe()
+    print('universe', len(names))
+    px = fetch_prices(sorted(names))
+    print('downloaded', len(px))
+    index = []
+    for t, s in px.items():
+        d, c = ymd(s.index), [round(float(v), 4) for v in s.values]
+        json.dump({'t': t, 'd': d, 'c': c}, open(os.path.join(OUT, 'px', fname(t) + '.json'), 'w'), separators=(',', ':'))
+        index.append({'t': t, 'n': names.get(t, t), 'f': d[0], 'l': d[-1], 'lc': c[-1], 'pc': c[-2], 'p': 'data/px/' + fname(t) + '.json',
+                      'cur': 'KRW' if t.endswith(('.KS', '.KQ')) or t in ('^KS11', '^KQ11') else 'USD'})
+    index.sort(key=lambda x: x['t'])
+    # macro: FRED + CNN fear & greed
+    series = {}
+    for sid in ['NASDAQ100', 'SP500', 'VIXCLS', 'DGS10', 'DGS30', 'T10Y2Y', 'BAMLH0A0HYM2', 'BAMLH0A0HYM2EY', 'DCOILWTICO', 'DEXKOUS']:
+        try:
+            r = requests.get(f'https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd=2000-01-01', headers=UA, timeout=60)
+            df = pd.read_csv(io.StringIO(r.text))
+            df.columns = ['date', 'v']
+            df['v'] = pd.to_numeric(df['v'], errors='coerce'); df = df.dropna()
+            series[sid] = {'d': [int(x.replace('-', '')) for x in df['date']], 'c': [round(float(v), 4) for v in df['v']]}
+        except Exception as e:
+            print('fred failed', sid, e, file=sys.stderr)
+        time.sleep(1)
+    try:
+        r = requests.get('https://production.dataviz.cnn.io/index/fearandgreed/graphdata/2021-01-01', headers=UA, timeout=30)
+        pts = r.json()['fear_and_greed_historical']['data']
+        m = {}
+        for p in pts: m[int(dt.datetime.utcfromtimestamp(p['x'] / 1000).strftime('%Y%m%d'))] = round(float(p['y']), 2)
+        ks = sorted(m); series['FG'] = {'d': ks, 'c': [m[k] for k in ks]}
+    except Exception as e:
+        print('fear&greed failed', e, file=sys.stderr)
+    now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    json.dump({'at': now, 'tickers': index}, open(os.path.join(OUT, 'index.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
+    json.dump({'at': now, 'series': series}, open(os.path.join(OUT, 'macro.json'), 'w'), separators=(',', ':'))
+    print('macro', list(series))
+    if len(px) < 10: sys.exit('too few tickers downloaded')
+
+if __name__ == '__main__':
+    main()
