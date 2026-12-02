@@ -138,6 +138,7 @@ h2 small{font-size:15px;color:var(--ink3);font-weight:650;margin-left:3px}
 .fig small{display:block;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .total{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0 0;border-top:3px double var(--ink);margin-top:-1px;font-weight:750}
 .total small{font-size:14px;font-weight:650}
+.total{align-items:flex-start}.tv{text-align:right}.tv b{display:block}.tv small{display:block;margin-top:2px}
 .shot{margin-top:18px}
 
 /* rebalance */
@@ -711,7 +712,7 @@ function renderAssets(){const P=calc(),c=S.view.ccy,fx=P.fx,D=v=>c==='USD'?v/fx:
   h+=parts.length?`<div class="segbar" role="img" aria-label="${esc(parts.map(p=>p.name+' '+nf(p.s*100,1)+'%').join(', '))}">${parts.map(p=>`<span style="flex:${Math.max(p.s,0.0005).toFixed(4)} 1 0;background:${p.col}"></span>`).join('')}</div><ul class="legend">${parts.map(p=>`<li><span class="sw" style="--c:${p.col}"></span><span class="ln">${esc(p.name)}</span><span class="la">${esc(money(D(p.v),c))}</span><span class="ls">${nf(p.s*100,1)}%</span></li>`).join('')}</ul>`:'<div class="segbar none">자산을 추가하면 구성이 보여요.</div>';
   h+=`</section><section class="sec"><div class="sec-head"><h2>보유 종목 <small>${rows.length}</small></h2><div class="acts">${rows.length?'<button class="btn sm" type="button" data-act="prices">가격 입력</button>':''}<button class="btn sm primary" type="button" data-act="add">추가</button></div></div>`;
   if(!rows.length)h+=`<div class="empty"><p>아직 종목이 없어요. 직접 추가하거나${SMimg?' 증권사 앱 잔고 화면을 캡처해서 한 번에 가져올 수 있어요.':' 위의 추가 버튼을 눌러 주세요.'}</p></div>`;
-  else h+=`<ul class="ledger">${rows.map(r=>holdRow(r,c,fx,vis)).join('')}</ul><div class="total"><span>합계</span><span class="num">${esc(money(D(P.inv),c))}${P.plCost>0?` <small class="${dir(P.pl)}">${esc(smoney(D(P.pl),c))}</small>`:''}</span></div>`;
+  else h+=`<ul class="ledger">${rows.map(r=>holdRow(r,c,fx,vis)).join('')}</ul><div class="total"><span>합계</span><span class="num tv"><b>${esc(money(D(P.inv),c))}</b>${P.plCost>0?`<small class="${dir(P.pl)}">${esc(smoney(D(P.pl),c))} (${pct(P.plR*100,2)})</small>`:''}</span></div>`;
   if(SMimg)h+=`<button class="btn wide soft shot" type="button" data-act="shot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>증권사 캡처로 한 번에 가져오기</button>`;
   h+=`</section><section class="sec"><div class="sec-head"><h2>현금 · 환율</h2></div><ul class="ledger">
   <li><button class="row r2" type="button" data-act="cash"><span class="nm"><b>원화 예수금</b></span><span class="fig"><b>${esc(won(S.cash.KRW))}</b></span></button></li>
