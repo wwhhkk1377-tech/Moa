@@ -778,8 +778,6 @@ function renderMarket(){const v=$('#v-market');const has=FRED_IDS.some(k=>S.seri
   h+=REMOTE&&has?'':has?`<div class="refresh"><a class="btn sm soft" href="${FRED_ALL}" target="_blank" rel="noopener">FRED 새로 받기 ↗</a><button class="btn sm" type="button" data-act="import" data-ctx="market">받은 파일 가져오기</button></div>`:`<div class="cta"><b>지표를 한 번에 채워요</b><p>나스닥100, S&P500, VIX, 미 국채금리, 장단기 금리차, 하이일드, 유가, 원/달러를 파일 하나로 받아요. 10초면 돼요.</p><div class="btns"><a class="btn soft sm" href="${FRED_ALL}" target="_blank" rel="noopener">① FRED 파일 받기 ↗</a><button class="btn primary sm" type="button" data-act="import" data-ctx="market">② 받은 파일 고르기</button></div></div>`;
   h+=`<section class="sec"><div class="sec-head"><h2>증시</h2></div><div class="idx">${['NASDAQ100','SP500'].map(idxBlock).join('')}</div></section>`;
   for(const[g,ks]of GROUPS)h+=`<section class="sec"><div class="sec-head"><h2>${esc(g)}</h2></div><ul class="board">${ks.map(boardRow).join('')}</ul></section>`;
-  const mine=Object.keys(S.series).filter(k=>!META[k]);
-  if(mine.length)h+=`<section class="sec"><div class="sec-head"><h2>가져온 종목</h2></div><ul class="board">${mine.map(boardRow).join('')}</ul></section>`;
   h+=`<p class="foot">FRED는 세인트루이스 연방준비은행의 공개 경제 데이터예요. 공포·탐욕 지수와 선행 PER은 공개 파일이 없어 직접 입력해요. 변동은 바로 전 관측치와 비교해요.</p></div>`;
   v.innerHTML=h;
   let pend=0;for(const k of Object.keys(S.series)){if(!SER[k]&&!failedSer.has(k)){pend++;getSeries(k).then(()=>{if(--pend===0&&cur==='market')renderMarket()})}}}
