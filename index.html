@@ -187,6 +187,7 @@ h2 small{font-size:15px;color:var(--ink3);font-weight:650;margin-left:3px}
 .chips-row .chip{flex:none}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;margin:16px 0 0;background:var(--rule);border:1px solid var(--rule);border-radius:14px;overflow:hidden}
 .tile{background:var(--bg);padding:14px 16px}
+.tile .ex{font-weight:500;color:var(--ink3);white-space:nowrap}
 .tile dt{font-size:13px;color:var(--ink2);font-weight:600}
 .tile dd{margin:3px 0 0;font-size:24px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
 .tile small{display:block;font-size:13px;color:var(--ink3);white-space:nowrap}
@@ -748,7 +749,7 @@ function renderMdd(){const v=$('#v-mdd');const keys=Object.keys(S.series).filter
   if(!s){if(failedSer.has(key))h+=`<div class="empty"><p>이 데이터를 불러오지 못했어요.</p><button class="btn" type="button" data-act="ser-retry" data-k="${esc(key)}">다시 시도</button></div>`;else{h+='<p class="loading">불러오는 중…</p>';getSeries(key).then(()=>{if(cur==='mdd')renderMdd()})}v.innerHTML=h+'</div>';return}
   const Y=yearly(s);if(!Y.length){v.innerHTML=h+'<p class="empty">분석할 가격이 없어요.</p></div>';return}
   const st=mddStats(Y,s.d[s.d.length-1]);const cy=st.inProg?Y[Y.length-1]:null;const d=s.d,c=s.c;
-  h+=`<dl class="tiles"><div class="tile"><dt>평균 MDD</dt><dd class="down">${pct(st.avgMdd*100,2)}</dd><small>중앙값 ${pct(st.medMdd*100,1)}</small></div><div class="tile"><dt>평균 MRU</dt><dd class="up">${pct(st.avgMru*100,2)}</dd><small>중앙값 ${pct(st.medMru*100,1)}</small></div><div class="tile"><dt>가장 큰 MDD</dt><dd>${st.worst?pct(st.worst.mdd*100,1):'—'}</dd><small>${st.worst?st.worst.y+'년':''}</small></div><div class="tile"><dt>평균에 쓴 연도</dt><dd>${st.done.length}년</dd><small>${st.done.length?st.done[0].y+'~'+st.done[st.done.length-1].y:''}${st.inProg?' · 올해 제외':''}</small></div></dl>
+  h+=`<dl class="tiles"><div class="tile"><dt>평균 MDD <span class="ex">당해년도 제외</span></dt><dd class="down">${pct(st.avgMdd*100,2)}</dd><small>중앙값 ${pct(st.medMdd*100,1)}</small></div><div class="tile"><dt>평균 MRU <span class="ex">당해년도 제외</span></dt><dd class="up">${pct(st.avgMru*100,2)}</dd><small>중앙값 ${pct(st.medMru*100,1)}</small></div><div class="tile"><dt>가장 큰 MDD</dt><dd>${st.worst?pct(st.worst.mdd*100,1):'—'}</dd><small>${st.worst?st.worst.y+'년':''}</small></div><div class="tile"><dt>평균에 쓴 연도</dt><dd>${st.done.length}년</dd><small>${st.done.length?st.done[0].y+'~'+st.done[st.done.length-1].y:''}${st.inProg?' · 당해년도 제외':''}</small></div></dl>
   <p class="meta-line">${esc(serName(key))} · ${dYMD(s.d[0])} ~ ${dYMD(s.d[s.d.length-1])} · ${nf(s.d.length)}거래일 · ${esc(m.src||'')} 일봉 종가 기준${m.src==='Yahoo'?' (분할 반영, 배당 미반영)':''}${Y.length&&Y[0].late?' · 첫 거래일 '+dISO(s.d[0]):''}</p>`;
   if(cy){const hi=c[cy.hiI],last=c[cy.lastI],dd=last/hi-1,am=st.avgMdd;const fill=Number.isFinite(am)&&am<0?clamp(dd/am,0,1):0;
     h+=`<section class="sec"><div class="sec-head"><h2>${cy.y}년 지금 위치</h2><small class="mute">${dMD(d[cy.lastI])} 기준</small></div><div class="now"><div class="now-main"><span>올해 고점 대비</span><b class="${dir(dd)}">${pct(dd*100,2)}</b></div>
