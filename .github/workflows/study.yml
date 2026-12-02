@@ -1,0 +1,16 @@
+name: RSI 분석 (일회용)
+on:
+  workflow_dispatch:
+    inputs:
+      ticker:
+        default: IREN
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q yfinance pandas
+      - run: python collector/rsi_study.py ${{ inputs.ticker }}
