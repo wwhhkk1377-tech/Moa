@@ -1,10 +1,14 @@
 """5분봉 RSI(14)가 기준 이하이면 ntfy로 알림."""
 import json, os, sys, time, datetime as dt
+TOPIC = 'moa-65ed1bab73'
 import pandas as pd, requests, yfinance as yf
 
-TOPIC = 'moa-65ed1bab73'
+def notify(title, msg, prio=4):
+    requests.post('https://ntfy.sh/', json={'topic': TOPIC, 'title': title, 'message': msg, 'priority': prio,
+                  'tags': ['chart_with_downwards_trend'], 'click': 'https://wwhhkk1377-tech.github.io/Moa/'}, timeout=20).raise_for_status()
+
 if os.environ.get('TEST') == 'true':
-    requests.post(f'https://ntfy.sh/{TOPIC}', data='모아 RSI 알림이 연결됐어요.'.encode('utf-8'), headers={'Title': '모아 시험 알림'}, timeout=20)
+    notify('모아 시험 알림', '모아 RSI 알림이 연결됐어요.', 3)
 state = json.load(open('state.json')) if os.path.exists('state.json') else {}
 
 def rsi(c, n=14):
@@ -28,9 +32,7 @@ for line in open('alerts.txt', encoding='utf-8'):
         print(t, round(v, 1), price, kst)
         was = state.get(t, False)
         if v <= lim and not was:
-            requests.post(f'https://ntfy.sh/{TOPIC}', data=f'{t} 5분봉 RSI {v:.1f} (기준 {lim:g} 이하)\n현재가 ${price:.2f} · {kst}'.encode('utf-8'),
-                          headers={'Title': f'{t} RSI {v:.0f} 과매도', 'Priority': 'high', 'Tags': 'chart_with_downwards_trend',
-                                   'Click': 'https://wwhhkk1377-tech.github.io/Moa/'}, timeout=20)
+            notify(f'{t} RSI {v:.0f} 과매도', f'{t} 5분봉 RSI {v:.1f} (기준 {lim:g} 이하) · 현재가 ${price:.2f} · {kst}')
             state[t] = True
         elif v >= 30 and was:
             state[t] = False
