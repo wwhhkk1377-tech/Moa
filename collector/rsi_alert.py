@@ -3,6 +3,8 @@ import json, os, sys, time, datetime as dt
 import pandas as pd, requests, yfinance as yf
 
 TOPIC = 'moa-65ed1bab73'
+if os.environ.get('TEST') == 'true':
+    requests.post(f'https://ntfy.sh/{TOPIC}', data='모아 RSI 알림이 연결됐어요.'.encode('utf-8'), headers={'Title': '모아 시험 알림'}, timeout=20)
 state = json.load(open('state.json')) if os.path.exists('state.json') else {}
 
 def rsi(c, n=14):
