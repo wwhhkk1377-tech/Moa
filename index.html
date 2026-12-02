@@ -562,7 +562,7 @@ function rmeta(k){const x=REMOTE.idx[k];return{name:x.n&&x.n!==k?x.n+' ('+k+')':
 async function initRemote(){try{const r=await fetch('data/index.json',{cache:'no-cache'});if(!r.ok)return;const j=await r.json();if(!j||!Array.isArray(j.tickers))return;
   REMOTE={idx:{},at:Date.parse(j.at)||Date.now()};for(const x of j.tickers)REMOTE.idx[x.t]=x;
   for(const k of Object.keys(S.series))if(S.series[k].rp&&REMOTE.idx[k])S.series[k]=rmeta(k);
-  try{const m=await(await fetch('data/macro.json',{cache:'no-cache'})).json();for(const[k,v]of Object.entries(m.series||{})){if(!v.d||v.d.length<1)continue;const info=META[k]||{name:k,unit:'',kind:'level'};const n=v.d.length;SER[k]={d:v.d,c:v.c};TS.delete(k);S.series[k]={name:info.name,unit:info.unit,kind:info.kind,src:k==='FG'?'CNN':'FRED',cur:'USD',at:REMOTE.at,n,first:v.d[0],last:v.d[n-1],lastV:v.c[n-1],prev:n>1?v.d[n-2]:0,prevV:n>1?v.c[n-2]:NaN,chunks:1,rm:1}}}catch(e){}
+  try{const m=await(await fetch('data/macro.json',{cache:'no-cache'})).json();for(const[k,v]of Object.entries(m.series||{})){if(!v.d||v.d.length<1)continue;const info=META[k]||{name:k,unit:'',kind:'level'};const n=v.d.length;SER[k]={d:v.d,c:v.c};TS.delete(k);S.series[k]={name:info.name,unit:info.unit,kind:info.kind,src:v.src||(k==='FG'?'CNN':'FRED'),cur:'USD',at:REMOTE.at,n,first:v.d[0],last:v.d[n-1],lastV:v.c[n-1],prev:n>1?v.d[n-2]:0,prevV:n>1?v.c[n-2]:NaN,chunks:1,rm:1}}}catch(e){}
   render()}catch(e){}}
 
 /* ---------- portfolio math ---------- */
@@ -774,7 +774,7 @@ function mddCopy(){const key=$('#v-mdd .chip[aria-pressed="true"]');const k=key&
 /* ---------- views: market ---------- */
 function renderMarket(){const v=$('#v-market');const has=FRED_IDS.some(k=>S.series[k]);
   let latest=0,at=0;for(const k of FRED_IDS){const m=S.series[k];if(m){latest=Math.max(latest,m.last);at=Math.max(at,m.at)}}
-  let h=`<div class="wrap"><div class="page-head"><h1>시장 지표</h1><p class="lede">${REMOTE&&has?`매일 아침 자동 업데이트 · 최근 ${esc(dYMD(latest))}`:has?`FRED 데이터 ${esc(dYMD(latest))}까지 · ${esc(dYMD(tInt(new Date(at))))} 가져옴`:'미국 연준(FRED) 공개 데이터로 지표를 채워요.'}</p></div>`;
+  let h=`<div class="wrap"><div class="page-head"><h1>시장 지표</h1><p class="lede">${REMOTE&&has?`매일 아침 자동 업데이트 · 최근 ${esc(dYMD(latest))} · 야후·FRED·CNN`:has?`FRED 데이터 ${esc(dYMD(latest))}까지 · ${esc(dYMD(tInt(new Date(at))))} 가져옴`:'미국 연준(FRED) 공개 데이터로 지표를 채워요.'}</p></div>`;
   h+=REMOTE&&has?'':has?`<div class="refresh"><a class="btn sm soft" href="${FRED_ALL}" target="_blank" rel="noopener">FRED 새로 받기 ↗</a><button class="btn sm" type="button" data-act="import" data-ctx="market">받은 파일 가져오기</button></div>`:`<div class="cta"><b>지표를 한 번에 채워요</b><p>나스닥100, S&P500, VIX, 미 국채금리, 장단기 금리차, 하이일드, 유가, 원/달러를 파일 하나로 받아요. 10초면 돼요.</p><div class="btns"><a class="btn soft sm" href="${FRED_ALL}" target="_blank" rel="noopener">① FRED 파일 받기 ↗</a><button class="btn primary sm" type="button" data-act="import" data-ctx="market">② 받은 파일 고르기</button></div></div>`;
   h+=`<section class="sec"><div class="sec-head"><h2>증시</h2></div><div class="idx">${['NASDAQ100','SP500'].map(idxBlock).join('')}</div></section>`;
   for(const[g,ks]of GROUPS)h+=`<section class="sec"><div class="sec-head"><h2>${esc(g)}</h2></div><ul class="board">${ks.map(boardRow).join('')}</ul></section>`;
@@ -785,7 +785,7 @@ function renderMarket(){const v=$('#v-market');const has=FRED_IDS.some(k=>S.seri
   let pend=0;for(const k of Object.keys(S.series)){if(!SER[k]&&!failedSer.has(k)){pend++;getSeries(k).then(()=>{if(--pend===0&&cur==='market')renderMarket()})}}}
 function idxBlock(k){const m=S.series[k],info=META[k];if(!m)return`<button class="ib" type="button" data-act="ind" data-k="${k}"><span class="ib-n">${esc(info.name)}</span><span class="ib-d">데이터 없음</span></button>`;
   const ch=chgOf(k,m),st=techStats(k),rz=st?rsiZone(st.rsi):null;
-  return`<button class="ib" type="button" data-act="ind" data-k="${k}"><span class="ib-n">${esc(info.name)}</span><span class="ib-d">${dYMD(m.last)} 종가</span><span class="ib-v"><b>${esc(fmtV(k,m.lastV))}</b>${ch?`<small class="${dir(ch.v)}">${esc(ch.t)}</small>`:''}</span>${SER[k]?spark(SER[k],252):'<span class="spark"></span>'}
+  return`<button class="ib" type="button" data-act="ind" data-k="${k}"><span class="ib-n">${esc(info.name)}</span><span class="ib-d">${dYMD(m.last)} 종가${m.src?' · '+esc(m.src):''}</span><span class="ib-v"><b>${esc(fmtV(k,m.lastV))}</b>${ch?`<small class="${dir(ch.v)}">${esc(ch.t)}</small>`:''}</span>${SER[k]?spark(SER[k],252):'<span class="spark"></span>'}
   <span class="mini"><span><span class="k">RSI(14)</span><span class="v">${st?nf(st.rsi,1):'—'}${rz?`<small>${rz.l}</small>`:''}</span></span><span><span class="k">200일선</span><span class="v">${st&&Number.isFinite(st.sma)?nf(st.sma,0):'—'}</span></span><span><span class="k">200일선 괴리</span><span class="v ${st?dir(st.gap):''}">${st?pct(st.gap,2):'—'}</span></span></span></button>`}
 function boardRow(k){const m=S.series[k],info=infoOf(k);const z=m?zoneOf(k,m.lastV):null;const ch=m?chgOf(k,m):null;const st=!META[k]&&m?techStats(k):null;
   const sub=m?[dYMD(m.last),z?z.l:'',st&&Number.isFinite(st.rsi)?'RSI '+nf(st.rsi,0):''].filter(Boolean).join(' · '):(info.manual?'눌러서 입력':'데이터 없음');

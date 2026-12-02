@@ -73,22 +73,43 @@ def main():
     index.sort(key=lambda x: x['t'])
     # macro: FRED + CNN fear & greed
     series = {}
-    for sid in ['NASDAQ100', 'SP500', 'VIXCLS', 'DGS10', 'DGS30', 'T10Y2Y', 'BAMLH0A0HYM2', 'BAMLH0A0HYM2EY', 'DCOILWTICO', 'DEXKOUS']:
+    # 야후에서 받는 지표 (FRED가 GitHub 서버를 막는 경우가 많아서 야후가 기본)
+    ymap = {'NASDAQ100': '^NDX', 'SP500': '^GSPC', 'VIXCLS': '^VIX', 'DGS10': '^TNX', 'DGS30': '^TYX', 'DCOILWTICO': 'CL=F', 'DEXKOUS': 'KRW=X'}
+    try:
+        ydf = yf.download(list(ymap.values()), start='2000-01-01', interval='1d', auto_adjust=False, actions=False, group_by='ticker', threads=True, progress=False)
+        for sid, yt in ymap.items():
+            try:
+                s_ = ydf[yt]['Close'].dropna()
+                s_ = s_[s_ > 0] if sid != 'DCOILWTICO' else s_
+                if len(s_) > 2:
+                    series[sid] = {'d': ymd(s_.index), 'c': [round(float(v), 4) for v in s_.values], 'src': 'Yahoo'}
+            except Exception as e:
+                print('yahoo macro failed', sid, e, file=sys.stderr)
+    except Exception as e:
+        print('yahoo macro batch failed', e, file=sys.stderr)
+    # 야후에 없는 지표만 FRED에서 (짧게 시도)
+    for sid in ['T10Y2Y', 'BAMLH0A0HYM2', 'BAMLH0A0HYM2EY']:
         try:
-            r = requests.get(f'https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd=2000-01-01', headers=UA, timeout=60)
+            r = requests.get(f'https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd=2000-01-01', headers=UA, timeout=20)
             df = pd.read_csv(io.StringIO(r.text))
             df.columns = ['date', 'v']
             df['v'] = pd.to_numeric(df['v'], errors='coerce'); df = df.dropna()
-            series[sid] = {'d': [int(x.replace('-', '')) for x in df['date']], 'c': [round(float(v), 4) for v in df['v']]}
+            series[sid] = {'d': [int(x.replace('-', '')) for x in df['date']], 'c': [round(float(v), 4) for v in df['v']], 'src': 'FRED'}
         except Exception as e:
             print('fred failed', sid, e, file=sys.stderr)
-        time.sleep(1)
+    # 지난번 성공한 값이 있으면 이어 쓰기 (실패해도 빈칸이 되지 않게)
+    try:
+        prev = requests.get('https://wwhhkk1377-tech.github.io/Moa/data/macro.json', timeout=20).json().get('series', {})
+        for k, v in prev.items():
+            if k not in series and v.get('d'): series[k] = v
+    except Exception:
+        pass
     try:
         r = requests.get('https://production.dataviz.cnn.io/index/fearandgreed/graphdata/2021-01-01', headers=UA, timeout=30)
         pts = r.json()['fear_and_greed_historical']['data']
         m = {}
         for p in pts: m[int(dt.datetime.utcfromtimestamp(p['x'] / 1000).strftime('%Y%m%d'))] = round(float(p['y']), 2)
-        ks = sorted(m); series['FG'] = {'d': ks, 'c': [m[k] for k in ks]}
+        ks = sorted(m); series['FG'] = {'d': ks, 'c': [m[k] for k in ks], 'src': 'CNN'}
     except Exception as e:
         print('fear&greed failed', e, file=sys.stderr)
     now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
