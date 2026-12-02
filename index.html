@@ -192,6 +192,8 @@ h2 small{font-size:15px;color:var(--ink3);font-weight:650;margin-left:3px}
 .rmeter b{position:absolute;top:-3px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px var(--bg)}
 .rscale{grid-column:1/-1;position:relative;height:16px;font-size:13px;color:var(--ink3)}
 .rscale em{position:absolute;font-style:normal;transform:translateX(-50%)}.rscale em:first-child{transform:none}.rscale em:last-child{transform:translateX(-100%)}
+.chart .ma{fill:none;stroke:var(--warn);stroke-width:1.75;stroke-linejoin:round}
+.leg{display:flex;gap:14px;font-size:13px;color:var(--ink2);margin:6px 0 0}.leg i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:5px}
 .chart .zlo{fill:var(--neg);opacity:.08}.chart .zhi{fill:var(--pos);opacity:.08}
 .chips-row{display:flex;gap:8px;overflow-x:auto;padding:16px 0 4px;scrollbar-width:none}
 .chips-row::-webkit-scrollbar{display:none}
@@ -290,7 +292,7 @@ h2 small{font-size:15px;color:var(--ink3);font-weight:650;margin-left:3px}
 .d-head b{font-size:34px;letter-spacing:-.03em;line-height:1.1}
 .d-head span{font-size:15px;font-weight:650}
 .d-head small{font-size:14px;color:var(--ink3)}
-.readout{margin:14px 0 4px;font-size:14px;color:var(--ink2);font-variant-numeric:tabular-nums;min-height:21px}
+.readout{margin:14px 0 4px;font-size:14px;color:var(--ink2);font-variant-numeric:tabular-nums;min-height:42px}
 .chart{position:relative;height:230px}
 .chart>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
 .chart .ln{fill:none;stroke:var(--acc);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
@@ -638,6 +640,7 @@ function mddStats(Y,lastD){const ly=Math.floor(lastD/1e4),inProg=ly===Math.floor
   return{inProg,done,avgMdd:md.length?mean(md):NaN,avgMru:mr.length?mean(mr):NaN,medMdd:md.length?median(md):NaN,medMru:mr.length?median(mr):NaN,worst:done.reduce((a,r)=>!a||r.mdd<a.mdd?r:a,null)}}
 function rsi(c,n=14){const L=c.length;if(L<n+1)return NaN;const s=Math.max(1,L-600);let g=0,l=0;for(let i=s;i<s+n;i++){const ch=c[i]-c[i-1];if(ch>0)g+=ch;else l-=ch}g/=n;l/=n;for(let i=s+n;i<L;i++){const ch=c[i]-c[i-1];g=(g*(n-1)+(ch>0?ch:0))/n;l=(l*(n-1)+(ch<0?-ch:0))/n}return l===0?100:100-100/(1+g/l)}
 function rsiArr(c,n=14){const L=c.length,out=new Array(L).fill(NaN);if(L<n+1)return out;let g=0,l=0;for(let i=1;i<=n;i++){const ch=c[i]-c[i-1];if(ch>0)g+=ch;else l-=ch}g/=n;l/=n;out[n]=l===0?100:100-100/(1+g/l);for(let i=n+1;i<L;i++){const ch=c[i]-c[i-1];g=(g*(n-1)+(ch>0?ch:0))/n;l=(l*(n-1)+(ch<0?-ch:0))/n;out[i]=l===0?100:100-100/(1+g/l)}return out}
+function smaArr(c,n=200){const out=new Array(c.length).fill(NaN);let a=0;for(let i=0;i<c.length;i++){a+=c[i];if(i>=n)a-=c[i-n];if(i>=n-1)out[i]=a/n}return out}
 function techStats(k){const m=S.series[k],s=SER[k];if(!m||!s)return null;const ck=k+'|'+m.at;if(TS.has(ck))return TS.get(ck);const c=s.c,L=c.length,last=c[L-1];let sma=NaN;if(L>=200){let a=0;for(let i=L-200;i<L;i++)a+=c[i];sma=a/200}let hi=-Infinity;for(let i=Math.max(0,L-252);i<L;i++)if(c[i]>hi)hi=c[i];const r={rsi:rsi(c),sma,gap:Number.isFinite(sma)?(last/sma-1)*100:NaN,dd52:(last/hi-1)*100};TS.set(ck,r);return r}
 function rsiZone(v){return!Number.isFinite(v)?null:v>=70?{l:'과매수',z:'var(--pos)'}:v<=30?{l:'과매도',z:'var(--neg)'}:{l:'중립',z:'var(--ink3)'}}
 function zoneOf(k,v){const z=(META[k]||{}).zone;if(!Number.isFinite(v))return null;
@@ -820,7 +823,7 @@ const PERIODS=[['1m','1개월',1],['3m','3개월',3],['6m','6개월',6],['1y','1
 function indSheet(k){const info=infoOf(k),m=S.series[k];DET={k,per:'1y'};
   const fred=META[k]&&META[k].fred;const isIdx=['index','price'].includes(info.kind);
   openSheet({title:info.name,body:`<div class="d-head" id="d-head"></div>
-   ${m?segHTML('per',PERIODS.map(p=>[p[0],p[1]]),'1y','full')+'<p class="readout" id="d-ro"></p><div class="chart" id="d-fig"><svg aria-hidden="true"></svg></div><dl class="d-stats" id="d-stats"></dl>':`<p class="hint">${info.manual?'아직 입력한 값이 없어요. 아래에서 오늘 값을 넣어 보세요.':'아직 데이터가 없어요. 시장 지표 탭에서 FRED 파일을 가져오거나 아래에 직접 입력하세요.'}</p>`}
+   ${m?segHTML('per',PERIODS.map(p=>[p[0],p[1]]),'1y','full')+'<p class="readout" id="d-ro"></p><div class="chart" id="d-fig"><svg aria-hidden="true"></svg></div>'+(isIdx?'<p class="leg"><span><i style="background:var(--acc)"></i>종가</span><span><i style="background:var(--warn)"></i>200일선</span></p>':'')+'<dl class="d-stats" id="d-stats"></dl>':`<p class="hint">${info.manual?'아직 입력한 값이 없어요. 아래에서 오늘 값을 넣어 보세요.':'아직 데이터가 없어요. 시장 지표 탭에서 FRED 파일을 가져오거나 아래에 직접 입력하세요.'}</p>`}
    <p class="desc">${esc(info.desc||'가져온 일봉 데이터예요.')}${isIdx&&m?' RSI는 14일 기준, 괴리율은 200일 이동평균 대비예요.':''}</p>
    <div class="d-src">${fred?`<a href="https://fred.stlouisfed.org/series/${k}" target="_blank" rel="noopener">FRED에서 보기 ↗</a><a href="https://fred.stlouisfed.org/graph/fredgraph.csv?id=${k}" target="_blank" rel="noopener">이 지표만 CSV ↗</a>`:''}${info.url?`<a href="${esc(info.url)}" target="_blank" rel="noopener">${esc(info.src||'출처')} ↗</a>`:''}</div>
    <div class="man"><h4>직접 입력</h4><div class="grid2"><label class="f"><span>값 ${info.unit?'<small>'+esc(info.unit)+'</small>':''}</span><input id="man-v" inputmode="decimal" autocomplete="off" placeholder="${info.unit==='bp'?'예: 377':'0'}"></label><label class="f"><span>날짜</span><input id="man-d" type="date" value="${dISO(tInt())}"></label></div><button class="btn wide soft" type="button" data-act="man-save">기록하기</button></div>
@@ -830,27 +833,31 @@ function detHead(){if(!DET)return;const k=DET.k,m=S.series[k],el=$('#d-head');if
   el.innerHTML=`<b>${esc(fmtV(k,m.lastV))}</b>${ch?`<span class="${dir(ch.v)}">${esc(ch.t)}</span>`:''}<small>${esc(dISO(m.last))}${z?' · '+esc(z.l):''}</small>`}
 function drawDetail(){if(!DET)return;const k=DET.k,s=SER[k],fig=$('#d-fig');if(!s||!fig)return;const per=PERIODS.find(p=>p[0]===DET.per)||PERIODS[3];
   let st=0;if(per[2]){const ld=s.d[s.d.length-1];let y=Math.floor(ld/1e4),mo=Math.floor(ld/100)%100-per[2];while(mo<=0){mo+=12;y--}const cut=y*1e4+mo*100+ld%100;while(st<s.d.length-1&&s.d[st]<cut)st++}
-  const d=s.d.slice(st),c=s.c.slice(st);lineChart(fig,d,c,v=>fmtV(k,v),$('#d-ro'));
+  const d=s.d.slice(st),c=s.c.slice(st);const isPx=['index','price'].includes(infoOf(k).kind);const ma=isPx?smaArr(s.c).slice(st):null;
+  lineChart(fig,d,c,v=>fmtV(k,v),$('#d-ro'),{ma,fmtRow:ma?(i=>dISO(d[i])+' · 종가 '+fmtV(k,c[i])+(Number.isFinite(ma[i])?' · 200일선 '+fmtV(k,ma[i])+' ('+pct((c[i]/ma[i]-1)*100,2)+')':'')):null});
   let mn=Infinity,mx=-Infinity,sum=0;for(const v of c){if(v<mn)mn=v;if(v>mx)mx=v;sum+=v}const last=c[c.length-1];let le=0;for(const v of c)if(v<=last)le++;
   let x=`<div><dt>최고</dt><dd>${esc(fmtV(k,mx))}</dd></div><div><dt>최저</dt><dd>${esc(fmtV(k,mn))}</dd></div><div><dt>평균</dt><dd>${esc(fmtV(k,sum/c.length))}</dd></div><div><dt>이 기간 중 위치</dt><dd>하위 ${nf(le/c.length*100,0)}%</dd></div>`;
-  if(['index','price'].includes(infoOf(k).kind)){const t=techStats(k);if(t)x+=`<div><dt>RSI(14)</dt><dd>${nf(t.rsi,1)} ${esc((rsiZone(t.rsi)||{}).l||'')}</dd></div><div><dt>200일선 괴리</dt><dd class="${dir(t.gap)}">${pct(t.gap,2)}</dd></div><div><dt>52주 고점 대비</dt><dd class="${dir(t.dd52)}">${pct(t.dd52,2)}</dd></div><div><dt>관측치</dt><dd>${nf(c.length)}개</dd></div>`}
+  if(ma){let up=0,cnt=0,cross=0,dirx=0;for(let i=0;i<c.length;i++){if(!Number.isFinite(ma[i]))continue;cnt++;if(c[i]>ma[i])up++}const fm=smaArr(s.c);for(let i=s.c.length-1;i>0;i--){if(!Number.isFinite(fm[i-1]))break;const a=s.c[i]>fm[i],b=s.c[i-1]>fm[i-1];if(a!==b){cross=s.d[i];dirx=a?1:-1;break}}
+    x+=`<div><dt>200일선 위에 있던 날</dt><dd>${cnt?nf(up/cnt*100,0)+'%':'—'}</dd></div><div><dt>마지막 200일선 ${dirx>0?'돌파':dirx<0?'이탈':'교차'}</dt><dd class="${dirx>0?'up':dirx<0?'down':''}">${cross?dYMD(cross):'—'}</dd></div>`}
+  if(isPx){const t=techStats(k);if(t)x+=`<div><dt>RSI(14)</dt><dd>${nf(t.rsi,1)} ${esc((rsiZone(t.rsi)||{}).l||'')}</dd></div><div><dt>200일선 괴리</dt><dd class="${dir(t.gap)}">${pct(t.gap,2)}</dd></div><div><dt>52주 고점 대비</dt><dd class="${dir(t.dd52)}">${pct(t.dd52,2)}</dd></div><div><dt>관측치</dt><dd>${nf(c.length)}개</dd></div>`}
   $('#d-stats').innerHTML=x}
 function niceTicks(mn,mx,n){const span=mx-mn,raw=span/n,mag=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/mag,st=(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*mag;const a=Math.floor(mn/st)*st,b=Math.ceil(mx/st)*st,t=[];for(let v=a;v<=b+st*1e-6;v+=st)t.push(+v.toFixed(10));return{t,st}}
 function lineChart(fig,d,c,fmt,ro,opt){opt=opt||{};const svg=fig.querySelector('svg');const n=c.length;if(!n)return;
   const draw=()=>{const W=fig.clientWidth,H=fig.clientHeight;if(W<40||H<40)return;const L=4,R=W<420?54:64,T=10,B=24,pw=W-L-R,ph=H-T-B;
-    let mn=Infinity,mx=-Infinity;for(const v of c){if(v<mn)mn=v;if(v>mx)mx=v}if(mn===mx){const e=Math.abs(mn)*0.01||1;mn-=e;mx+=e}
+    let mn=Infinity,mx=-Infinity;for(const v of c){if(v<mn)mn=v;if(v>mx)mx=v}if(opt.ma)for(const v of opt.ma){if(!Number.isFinite(v))continue;if(v<mn)mn=v;if(v>mx)mx=v}if(mn===mx){const e=Math.abs(mn)*0.01||1;mn-=e;mx+=e}
     const tk=opt.fixed?{t:[0,30,50,70,100],st:10}:niceTicks(mn,mx,4),y0=tk.t[0],y1=tk.t[tk.t.length-1];const dp=tk.st>=1?0:Math.min(4,Math.ceil(-Math.log10(tk.st)));
     const X=i=>L+(n>1?i/(n-1)*pw:pw/2),Y=v=>T+(1-(v-y0)/(y1-y0))*ph;
     let idx=[];const B2=Math.max(1,Math.floor(pw));if(n>B2*2){for(let b=0;b<B2;b++){const s=Math.floor(b*n/B2),e=Math.max(s+1,Math.floor((b+1)*n/B2));let mi=s,ma=s;for(let i=s;i<e&&i<n;i++){if(c[i]<c[mi])mi=i;if(c[i]>c[ma])ma=i}if(mi===ma)idx.push(mi);else if(mi<ma)idx.push(mi,ma);else idx.push(ma,mi)}if(idx[idx.length-1]!==n-1)idx.push(n-1)}else idx=Array.from({length:n},(_,i)=>i);
     const line=idx.map((i,j)=>(j?'L':'M')+X(i).toFixed(1)+' '+Y(c[i]).toFixed(1)).join('');
     let g='';const u=fmt===null?'':'';if(opt.fixed){g+=`<rect class="zlo" x="${L}" y="${Y(30).toFixed(1)}" width="${pw}" height="${(Y(0)-Y(30)).toFixed(1)}"/><rect class="zhi" x="${L}" y="${Y(100).toFixed(1)}" width="${pw}" height="${(Y(70)-Y(100)).toFixed(1)}"/>`}for(const t of tk.t){const y=Y(t).toFixed(1);g+=`<line class="gl" x1="${L}" x2="${L+pw}" y1="${y}" y2="${y}"/><text class="yt" x="${W-2}" y="${(+y+4.5).toFixed(1)}" text-anchor="end">${esc(tickLabel(t,dp))}</text>`}
     svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
-    svg.innerHTML=`${g}<text class="xt" x="${L}" y="${H-5}">${dISO(d[0])}</text><text class="xt" x="${L+pw}" y="${H-5}" text-anchor="end">${dISO(d[n-1])}</text>${opt.fixed?'':`<path class="ar" d="${line}L${X(n-1).toFixed(1)} ${T+ph}L${X(0).toFixed(1)} ${T+ph}Z"/>`}<path class="ln" d="${line}"/><line class="xh" y1="${T}" y2="${T+ph}" x1="-20" x2="-20"/><circle class="dot" r="4.5"/><rect class="hit" x="${L}" y="0" width="${pw}" height="${H}"/>`;
+    svg.innerHTML=`${g}<text class="xt" x="${L}" y="${H-5}">${dISO(d[0])}</text><text class="xt" x="${L+pw}" y="${H-5}" text-anchor="end">${dISO(d[n-1])}</text>${opt.fixed?'':`<path class="ar" d="${line}L${X(n-1).toFixed(1)} ${T+ph}L${X(0).toFixed(1)} ${T+ph}Z"/>`}${opt.ma?`<path class="ma" d="${maPath(opt.ma,X,Y,idx)}"/>`:''}<path class="ln" d="${line}"/><line class="xh" y1="${T}" y2="${T+ph}" x1="-20" x2="-20"/><circle class="dot" r="4.5"/><rect class="hit" x="${L}" y="0" width="${pw}" height="${H}"/>`;
     fig._g={L,pw,X,Y};show(n-1)};
-  const show=i=>{const g=fig._g;if(!g)return;const xh=svg.querySelector('.xh'),dot=svg.querySelector('.dot');const x=g.X(i).toFixed(1);if(xh){xh.setAttribute('x1',i===n-1?-20:x);xh.setAttribute('x2',i===n-1?-20:x)}if(dot){dot.setAttribute('cx',x);dot.setAttribute('cy',g.Y(c[i]).toFixed(1))}if(ro)ro.textContent=dISO(d[i])+' · '+fmt(c[i])};
+  const show=i=>{const g=fig._g;if(!g)return;const xh=svg.querySelector('.xh'),dot=svg.querySelector('.dot');const x=g.X(i).toFixed(1);if(xh){xh.setAttribute('x1',i===n-1?-20:x);xh.setAttribute('x2',i===n-1?-20:x)}if(dot){dot.setAttribute('cx',x);dot.setAttribute('cy',g.Y(c[i]).toFixed(1))}if(ro)ro.textContent=opt.fmtRow?opt.fmtRow(i):dISO(d[i])+' · '+fmt(c[i])};
   const pick=e=>{const g=fig._g;if(!g)return;const r=fig.getBoundingClientRect();const i=Math.round(clamp((e.clientX-r.left-g.L)/g.pw,0,1)*(n-1));show(i)};
   fig.onpointermove=pick;fig.onpointerdown=pick;fig.onpointerleave=()=>show(n-1);
   if(detRO)detRO.disconnect();detRO=new ResizeObserver(draw);detRO.observe(fig);draw()}
+function maPath(ma,X,Y,idx){let p='',on=false;for(const i of idx){const v=ma[i];if(!Number.isFinite(v)){on=false;continue}p+=(on?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);on=true}return p}
 function tickLabel(t,dp){if(DET&&DET.rsi)return nf(t,0);const u=DET?infoOf(DET.k).unit:'';if(u==='bp')return nf(t*100,0);return nf(t,Math.abs(t)>=1000?0:dp)}
 
 /* ---------- sheets: holdings, cash, fx ---------- */
