@@ -74,7 +74,7 @@ def main():
     # macro: FRED + CNN fear & greed
     series = {}
     # 야후에서 받는 지표 (FRED가 GitHub 서버를 막는 경우가 많아서 야후가 기본)
-    ymap = {'NASDAQ100': '^NDX', 'SP500': '^GSPC', 'VIXCLS': '^VIX', 'DGS10': '^TNX', 'DGS30': '^TYX', 'DCOILWTICO': 'CL=F', 'DEXKOUS': 'KRW=X'}
+    ymap = {'NASDAQ100': '^NDX', 'SP500': '^GSPC', 'VIXCLS': '^VIX', 'DGS10': '^TNX', 'DGS30': '^TYX', 'DCOILWTICO': 'CL=F', 'DEXKOUS': 'KRW=X', 'BTC': 'BTC-USD'}
     try:
         ydf = yf.download(list(ymap.values()), start='2000-01-01', interval='1d', auto_adjust=False, actions=False, group_by='ticker', threads=True, progress=False)
         for sid, yt in ymap.items():
@@ -112,6 +112,12 @@ def main():
         ks = sorted(m); series['FG'] = {'d': ks, 'c': [m[k] for k in ks], 'src': 'CNN'}
     except Exception as e:
         print('fear&greed failed', e, file=sys.stderr)
+    try:  # 크립토 공포·탐욕 (alternative.me)
+        pts = requests.get('https://api.alternative.me/fng/?limit=0&format=json', headers=UA, timeout=30).json()['data']
+        m = {int(dt.datetime.utcfromtimestamp(int(p['timestamp'])).strftime('%Y%m%d')): float(p['value']) for p in pts}
+        ks = sorted(m); series['CFG'] = {'d': ks, 'c': [m[k] for k in ks], 'src': 'alternative.me'}
+    except Exception as e:
+        print('crypto fear&greed failed', e, file=sys.stderr)
     now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     json.dump({'at': now, 'tickers': index}, open(os.path.join(OUT, 'index.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
     json.dump({'at': now, 'series': series}, open(os.path.join(OUT, 'macro.json'), 'w'), separators=(',', ':'))
