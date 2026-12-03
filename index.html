@@ -136,6 +136,10 @@ h2 small{font-size:15px;color:var(--ink3);font-weight:650;margin-left:3px}
 .ledger>li{border-bottom:1px solid var(--rule)}
 .row{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:64px;padding:12px 0;border:0;background:none;text-align:left}
 .row.r2{grid-template-columns:minmax(0,1fr) auto;min-height:56px}
+a.row{color:inherit;text-decoration:none}
+.bmon{margin:22px 0 6px;font-size:13px;font-weight:700;color:var(--ink3)}
+.bnew{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:var(--acc);color:#fff;font-size:11px;font-weight:700;vertical-align:2px}
+.bpdf{font-size:13px;font-weight:700;color:var(--acc-ink)}
 .nm b{display:block;font-size:16px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nm small{display:block;font-size:13px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fig{text-align:right}
@@ -346,7 +350,7 @@ h2 small{font-size:15px;color:var(--ink3);font-weight:650;margin-left:3px}
 
 /* tabs, sheet, toast */
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bg);border-top:1px solid var(--rule);padding-bottom:env(safe-area-inset-bottom)}
-.tabs .wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0 6px}
+.tabs .wrap{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0 4px}
 .tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:62px;color:var(--ink3);text-decoration:none;font-size:13px;font-weight:650;white-space:nowrap}
 .tabs a[aria-current=page]{color:var(--acc-ink)}
 .tabs svg{width:25px;height:25px}
@@ -389,12 +393,14 @@ h2 small{font-size:15px;color:var(--ink3);font-weight:650;margin-left:3px}
   <section class="view" id="v-rebalance" aria-label="리밸런싱" hidden></section>
   <section class="view" id="v-mdd" aria-label="MDD MRU" hidden></section>
   <section class="view" id="v-market" aria-label="시장 지표" hidden></section>
+  <section class="view" id="v-brief" aria-label="데일리 브리핑" hidden></section>
 </main>
 <nav class="tabs" aria-label="메뉴"><div class="wrap">
   <a href="#assets" data-tab="assets" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6.5" width="18" height="13.5" rx="3"/><path d="M3 11h18M15.5 15.5h2.5"/><path d="M6.5 6.5V5.5A2.5 2.5 0 0 1 9 3h6a2.5 2.5 0 0 1 2.5 2.5v1"/></svg>자산</a>
   <a href="#rebalance" data-tab="rebalance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M7 20h10M5 7h14"/><path d="M5 7l-3 6.5a3 3 0 0 0 6 0L5 7zM19 7l-3 6.5a3 3 0 0 0 6 0L19 7z"/></svg>리밸런싱</a>
   <a href="#mdd" data-tab="mdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3.5V20h17.5"/><path d="M6.5 8l4 5 3-2.5 5.5 6"/></svg>MDD·MRU</a>
   <a href="#market" data-tab="market"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12.5h4l2.5-7 5 14 2.5-7h5"/></svg>지표</a>
+  <a href="#brief" data-tab="brief"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8.5L19 7.5V21H6z"/><path d="M14 3v5h5M9 12.5h7M9 16.5h5"/></svg>브리핑</a>
 </div></nav>
 <div class="sheet-wrap" id="sheet" hidden>
   <div class="scrim" data-act="close"></div>
@@ -447,7 +453,7 @@ function pdate(s,order){s=String(s==null?'':s).trim().replace(/^"|"$/g,'');let m
 function splitCSV(l,d){const out=[];let cur='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch==='"'){if(l[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}else if(ch==='"')q=true;else if(ch===d){out.push(cur);cur=''}else cur+=ch}out.push(cur);return out.map(x=>x.trim())}
 
 /* ---------- constants ---------- */
-const VIEWS=['assets','rebalance','mdd','market'];
+const VIEWS=['assets','rebalance','mdd','market','brief'];
 const CLASSES=['주식','ETF','채권','코인','원자재','기타'];
 const CLS_SLOT={주식:0,ETF:1,채권:2,코인:3,원자재:4,기타:6};
 const SLOT=['var(--s1)','var(--s2)','var(--s3)','var(--s4)','var(--s5)','var(--s6)','var(--s7)','var(--s8)'];
@@ -940,6 +946,18 @@ async function manSave(){if(!DET)return;const k=DET.k,info=infoOf(k);let v=num((
   const old=S.series[k]?await getSeries(k):null;const m=S.series[k];
   await putSeries(k,mergeSer(old,{d:[d],c:[v]}),{name:info.name,unit:info.unit,kind:info.kind,src:m&&m.src?m.src:'직접',cur:m?m.cur:'USD'},old);commit();detHead();if(S.series[k]&&SER[k]&&$('#d-fig'))drawDetail();else{closeSheet();indSheet(k)}toast('기록했어요');const mv=$('#man-v');if(mv)mv.value=''}
 
+/* ---------- daily briefing ---------- */
+let BRIEF=null,briefLoading=false;
+async function loadBrief(){if(briefLoading)return;briefLoading=true;try{const r=await fetch('briefings/index.json',{cache:'no-cache'});BRIEF=r.ok?await r.json():{items:[]}}catch(e){BRIEF={items:[]}}briefLoading=false;if(cur==='brief')renderBrief()}
+function renderBrief(){const v=$('#v-brief');if(!BRIEF){v.innerHTML='<div class="wrap"><div class="page-head"><h1>데일리 브리핑</h1></div><p class="loading">불러오는 중…</p></div>';loadBrief();return}
+  const its=(BRIEF.items||[]).slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0),today=dISO(tInt());const W='일월화수목금토';
+  let h=`<div class="wrap"><div class="page-head"><h1>데일리 브리핑</h1><p class="lede">매일 아침 미국증시 모닝 브리핑 · 누르면 PDF가 열려요</p></div>`;
+  if(!its.length)h+='<div class="empty"><p>아직 올라온 브리핑이 없어요.</p></div>';
+  let mon='';for(const it of its){const [y,m,d]=it.date.split('-'),dt=new Date(+y,+m-1,+d),mk=y+'년 '+(+m)+'월';
+    if(mk!==mon){if(mon)h+='</ul>';h+=`<h3 class="bmon">${esc(mk)}</h3><ul class="ledger">`;mon=mk}
+    h+=`<li><a class="row r2" href="${esc(it.file)}" target="_blank" rel="noopener"><span class="nm"><b>${esc(y.slice(2)+'.'+m+'.'+d)}. 데일리 브리핑${it.date===today?'<span class="bnew">NEW</span>':''}</b><small>${esc(W[dt.getDay()])}요일 · 미국증시 모닝 브리핑${it.kb?' · '+esc(nf(it.kb))+'KB':''}</small></span><span class="bpdf">PDF ›</span></a></li>`}
+  if(mon)h+='</ul>';v.innerHTML=h+'</div>'}
+
 /* ---------- paste import (iPhone 텍스트 인식) ---------- */
 function pasteSheet(){SHOT=null;openSheet({title:'증권사 잔고 붙여넣기',body:`<ol class="steps"><li><b>잔고 화면 캡처</b><small>종목 · 수량 · 평단가(달러)가 보이게 찍어 주세요. 옆으로 넘겨야 보이면 넘긴 화면도 캡처해요.</small></li><li><b>글자 복사</b><small>사진 앱에서 캡처를 열고 글자를 길게 눌러 '모두 선택 → 복사'. 캡처가 여러 장이면 차례로 복사해서 아래에 이어 붙여요.</small></li><li><b>붙여넣고 읽기</b><small><code>IREN 1473 27.9496</code>처럼 티커 · 수량 · 평단가를 한 줄씩 써도 돼요.</small></li></ol>
   <textarea id="paste-text" rows="8" placeholder="여기에 붙여넣기"></textarea><button class="btn sm" type="button" data-act="paste-read" style="margin-top:8px">읽기</button><div id="shot-res" aria-live="polite"></div>`,foot:`<button class="btn" type="button" data-act="close">닫기</button>`,onClose(){SHOT=null}})}
@@ -1031,7 +1049,7 @@ async function serDel(k){if(!(await ask('데이터 삭제',serName(k)+' 데이�
 async function resetAll(){if(!(await ask('모든 데이터 지우기','보유 종목, 목표 비중, 가져온 데이터를 모두 지워요. 되돌릴 수 없어요.','모두 지우기',true)))return;for(const k of Object.keys(S.series))await dropSeries(k);S=blank();commit();toast('모두 지웠어요')}
 
 /* ---------- routing + events ---------- */
-function render(){if(cur==='assets')renderAssets();else if(cur==='rebalance')renderRebalance();else if(cur==='mdd')renderMdd();else renderMarket()}
+function render(){if(cur==='assets')renderAssets();else if(cur==='rebalance')renderRebalance();else if(cur==='brief')renderBrief();else if(cur==='mdd')renderMdd();else renderMarket()}
 function show(){for(const v of VIEWS)$('#v-'+v).hidden=v!==cur;for(const a of $$('.tabs a'))a.setAttribute('aria-current',a.dataset.tab===cur?'page':'false');render();window.scrollTo(0,0)}
 function go(t){if(!VIEWS.includes(t))t='assets';if(t!==cur){cur=t;show()}try{if(location.hash!=='#'+t)location.hash=t}catch(e){}}
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS.includes(h)&&h!==cur){cur=h;show()}});

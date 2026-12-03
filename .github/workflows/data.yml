@@ -46,6 +46,8 @@ jobs:
         run: python collector/build.py
       - name: 사이트 만들기
         run: cp index.html apple-touch-icon.png icon-192.png icon-512.png manifest.webmanifest site/; cp .nojekyll site/ 2>/dev/null || true
+      - name: 브리핑 PDF
+        run: python collector/briefings.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
