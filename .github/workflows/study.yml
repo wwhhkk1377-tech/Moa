@@ -6,6 +6,8 @@ on:
         default: IREN
       interval:
         default: 1m
+      ext:
+        default: ''
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -15,4 +17,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -q yfinance pandas
-      - run: python collector/rsi_study.py ${{ inputs.ticker }} ${{ inputs.interval }}
+      - run: python collector/rsi_study.py ${{ inputs.ticker }} ${{ inputs.interval }} ${{ inputs.ext }}
