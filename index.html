@@ -719,6 +719,7 @@ function renderAssets(){const P=calc(),c=S.view.ccy,fx=P.fx,D=v=>c==='USD'?v/fx:
   h+=`</section><section class="sec"><div class="sec-head"><h2>보유 종목 <small>${rows.length}</small></h2><div class="acts">${rows.length?'<button class="btn sm" type="button" data-act="prices">가격 입력</button>':''}<button class="btn sm primary" type="button" data-act="add">추가</button></div></div>`;
   if(!rows.length)h+=`<div class="empty"><p>아직 종목이 없어요. 직접 추가하거나${SMimg?' 증권사 앱 잔고 화면을 캡처해서 한 번에 가져올 수 있어요.':' 위의 추가 버튼을 눌러 주세요.'}</p></div>`;
   else h+=`<ul class="ledger">${rows.map(r=>holdRow(r,c,fx,vis)).join('')}</ul><div class="total"><span>합계</span><span class="num tv"><b>${esc(money(D(P.inv),c))}</b>${P.plCost>0?`<small class="${dir(P.pl)}">${esc(smoney(D(P.pl),c))} (${pct(P.plR*100,2)})</small>`:''}</span></div>`;
+  h+=`<button class="btn wide soft shot" type="button" data-act="paste"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/></svg>증권사 잔고 붙여넣기</button>`;
   if(SMimg)h+=`<button class="btn wide soft shot" type="button" data-act="shot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>증권사 캡처로 한 번에 가져오기</button>`;
   h+=`</section><section class="sec"><div class="sec-head"><h2>현금 · 환율</h2></div><ul class="ledger">
   <li><button class="row r2" type="button" data-act="cash"><span class="nm"><b>원화 예수금</b></span><span class="fig"><b>${esc(won(S.cash.KRW))}</b></span></button></li>
@@ -939,6 +940,36 @@ async function manSave(){if(!DET)return;const k=DET.k,info=infoOf(k);let v=num((
   const old=S.series[k]?await getSeries(k):null;const m=S.series[k];
   await putSeries(k,mergeSer(old,{d:[d],c:[v]}),{name:info.name,unit:info.unit,kind:info.kind,src:m&&m.src?m.src:'직접',cur:m?m.cur:'USD'},old);commit();detHead();if(S.series[k]&&SER[k]&&$('#d-fig'))drawDetail();else{closeSheet();indSheet(k)}toast('기록했어요');const mv=$('#man-v');if(mv)mv.value=''}
 
+/* ---------- paste import (iPhone 텍스트 인식) ---------- */
+function pasteSheet(){SHOT=null;openSheet({title:'증권사 잔고 붙여넣기',body:`<ol class="steps"><li><b>잔고 화면 캡처</b><small>종목 · 수량 · 평단가(달러)가 보이게 찍어 주세요. 옆으로 넘겨야 보이면 넘긴 화면도 캡처해요.</small></li><li><b>글자 복사</b><small>사진 앱에서 캡처를 열고 글자를 길게 눌러 '모두 선택 → 복사'. 캡처가 여러 장이면 차례로 복사해서 아래에 이어 붙여요.</small></li><li><b>붙여넣고 읽기</b><small><code>IREN 1473 27.9496</code>처럼 티커 · 수량 · 평단가를 한 줄씩 써도 돼요.</small></li></ol>
+  <textarea id="paste-text" rows="8" placeholder="여기에 붙여넣기"></textarea><button class="btn sm" type="button" data-act="paste-read" style="margin-top:8px">읽기</button><div id="shot-res" aria-live="polite"></div>`,foot:`<button class="btn" type="button" data-act="close">닫기</button>`,onClose(){SHOT=null}})}
+function pasteRead(){const t=($('#paste-text')||{}).value||'';const items=parseHold(t);
+  SHOT={items:items.map(it=>{it.match=findHolding(it);it.on=it.qty!=null;return it}),cash:{}};
+  if(!items.length){const r=$('#shot-res');if(r)r.innerHTML='<p class="err">종목을 찾지 못했어요. 티커(예: IREN)가 보이는 화면에서 복사했는지 확인해 주세요.</p>';return}shotReview()}
+function holdPrice(tk){const k=REMOTE&&rkey(tk);const x=k&&REMOTE.idx[k];if(!x)return null;const q=QUOTES&&QUOTES.q[k];return q&&q[0]>0?q[0]:x.lc||null}
+function isTk(w){if(!/^[A-Z][A-Z0-9.\-]{1,9}$/.test(w)&&!/^\d{6}$/.test(w))return false;return!!(REMOTE&&rkey(w))}
+function parseHold(text){const out=[],lines=String(text||'').split(/\r?\n/);
+  // 1) 모든 줄이 "티커 수량 평단가"면 그대로
+  const RX=/^([A-Za-z0-9.\-]{1,12})[\s,]+([\d,]+(?:\.\d+)?)[\s,]+\$?([\d,]+(?:\.\d+)?)\s*$/,full=lines.map(l=>l.trim()).filter(Boolean);
+  if(full.length&&full.every(l=>{const m=l.match(RX);return m&&(/[A-Za-z]/.test(m[1])||/^\d{6}$/.test(m[1]))})){for(const l of full){const m=l.match(RX),tk=keyOf(m[1]);out.push({name:tk,tk,cur:/^\d{6}$/.test(tk)?'KRW':'USD',qty:num(m[2]),avg:num(m[3]),price:null})}return out}
+  // 2) 사진에서 복사한 글자: 종목명 줄(숫자) + 티커 줄(숫자)이 한 종목이에요
+  const G=new Map();let pend=[];
+  for(const ln of lines){let tk=null;const ns=[];
+    for(const raw of ln.split(/[\s|]+/)){const w=raw.trim().replace(/[()]/g,'');if(!w)continue;
+      if(!tk&&w===w.toUpperCase()&&isTk(w)){tk=keyOf(w);continue}
+      if(/%$/.test(w)||/^[-−▲▼+]/.test(w))continue;const m=w.match(/^[\d,]+(\.\d+)?$/);if(!m)continue;const v=num(w);if(Number.isFinite(v)&&v>0)ns.push({v,dec:!!m[1]})}
+    if(tk){if(!G.has(tk))G.set(tk,[]);G.get(tk).push(...pend,...ns);pend=[]}else pend=ns}
+  for(const[tk,ns]of G){const p=holdPrice(tk),near=(a,b,r)=>b>0&&Math.abs(a/b-1)<=r;
+    const ints=ns.filter(n=>!n.dec&&n.v<1e7).map(n=>n.v),cnt={};ints.forEach(v=>cnt[v]=(cnt[v]||0)+1);
+    const ds=ns.filter(n=>n.dec).map(n=>n.v);
+    let qty=ints.find(v=>cnt[v]>=2)??ints.find(q=>ds.some(a=>ds.some(c=>c!==a&&near(c,q*a,.002))))??(p?ints.find(q=>ds.some(a=>near(a,q*p,.03))):undefined)??null;
+    const decs=ns.filter(n=>n.dec).map(n=>n.v),okAvg=a=>!(qty&&p&&near(a,qty*p,.05))&&(!p||(a>p/40&&a<p*40));
+    let avg=qty?decs.find(a=>okAvg(a)&&decs.some(b=>b!==a&&near(b,qty*a,.003))):undefined;
+    if(avg==null)avg=decs.find(a=>okAvg(a)&&!(p&&near(a,p,.002)))??decs.find(okAvg)??null;
+    const price=p?decs.find(a=>a!==avg&&near(a,p,.15))??null:null;
+    const x=REMOTE&&REMOTE.idx[rkey(tk)];out.push({name:x&&x.n||tk,tk,cur:x&&x.cur?x.cur:(/^\d{6}$/.test(tk)?'KRW':'USD'),qty,avg,price:null,shown:price})}
+  return out}
+
 /* ---------- screenshot import (Claude) ---------- */
 let shotFilesArr=[],shotURLs=[],shotCtl=null,SHOT=null;
 const HIDE=new Set(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed','images_unavailable']);
@@ -962,7 +993,7 @@ function findHolding(it){if(S.sample)return null;return S.holdings.find(h=>(it.t
 function shotReview(){const r=$('#shot-res');if(!r||!SHOT)return;const items=SHOT.items;
   if(!items.length&&SHOT.cash.KRW==null&&SHOT.cash.USD==null){r.innerHTML='<p class="err">캡처에서 종목을 찾지 못했어요. 잔고 화면이 잘 보이게 다시 캡처해 주세요.</p>';const go=$('#shot-go');if(go)go.disabled=false;return}
   const pf=(v,cu)=>v==null?'?':cu==='USD'?usd(v):won(v);
-  r.innerHTML=`<p class="hint" style="margin:16px 0 0">반영할 항목을 고르세요. 숫자가 틀리면 반영 후 종목을 눌러 고칠 수 있어요.</p><ul class="rv">${items.map((it,i)=>`<li><label><input type="checkbox" data-rv="${i}" ${it.on?'checked':''}><span><b>${esc(it.name||it.tk)}<span class="badge">${it.match?'업데이트':'새 종목'}</span></b><small>${esc([it.tk,it.cur==='USD'?'달러':'원화'].filter(Boolean).join(' · '))}</small></span><span class="rn">${it.qty==null?'수량 ?':esc(shares(it.qty))+'주'}<small>평단 ${esc(pf(it.avg,it.cur))} · 현재 ${esc(pf(it.price,it.cur))}</small></span></label></li>`).join('')}
+  r.innerHTML=`<p class="hint" style="margin:16px 0 0">반영할 항목을 고르세요. 숫자가 틀리면 반영 후 종목을 눌러 고칠 수 있어요.</p><ul class="rv">${items.map((it,i)=>`<li><label><input type="checkbox" data-rv="${i}" ${it.on?'checked':''}><span><b>${esc(it.name||it.tk)}<span class="badge">${it.match?'업데이트':'새 종목'}</span></b><small>${esc([it.tk,it.cur==='USD'?'달러':'원화'].filter(Boolean).join(' · '))}</small></span><span class="rn">${it.qty==null?'수량 ?':esc(shares(it.qty))+'주'}<small>평단 ${esc(pf(it.avg,it.cur))} · 현재 ${esc(pf(it.price??it.shown??(it.tk?holdPrice(it.tk):null),it.cur))}</small></span></label></li>`).join('')}
   ${['KRW','USD'].filter(cu=>SHOT.cash[cu]!=null).map(cu=>`<li><label><input type="checkbox" data-rvc="${cu}" checked><span><b>${cu==='KRW'?'원화 예수금':'달러 예수금'}</b><small>지금 ${esc(cu==='KRW'?won(S.cash.KRW):usd(S.cash.USD))}</small></span><span class="rn">${esc(cu==='KRW'?won(SHOT.cash[cu]):usd(SHOT.cash[cu]))}</span></label></li>`).join('')}</ul>`;
   $('#sheet-foot').innerHTML=`<button class="btn" type="button" data-act="close">취소</button><button class="btn primary" type="button" data-act="shot-apply">선택 항목 반영</button>`}
 function shotApply(){if(!SHOT)return;const pick=new Set($$('[data-rv]').filter(x=>x.checked).map(x=>+x.dataset.rv));const cashPick=$$('[data-rvc]').filter(x=>x.checked).map(x=>x.dataset.rvc);if(!pick.size&&!cashPick.length){toast('반영할 항목을 골라 주세요');return}
@@ -1013,7 +1044,7 @@ const ACT={
  prices:pricesSheet,'p-save':pSave,cash:cashSheet,'cash-save':cashSave,fx:fxSheet,'fx-save':fxSave,
  'fx-use':()=>{const m=S.series.DEXKOUS,i=$('#fx-v');if(m&&i)i.value=String(m.lastV)},
  'clear-sample':()=>{clearSample();commit();toast('예시를 지웠어요')},
- shot:()=>{if(SMimg)shotSheet()},'shot-run':shotRun,'shot-stop':()=>{if(shotCtl)shotCtl.abort()},'shot-apply':shotApply,
+ shot:()=>{if(SMimg)shotSheet()},paste:pasteSheet,'paste-read':pasteRead,'shot-run':shotRun,'shot-stop':()=>{if(shotCtl)shotCtl.abort()},'shot-apply':shotApply,
  't-now':()=>{S.targets=curWeights(calc());save();renderRebalance()},
  't-eq':()=>{const P=calc(),t=effTargets(P),ids=P.rows.filter(r=>r.p.v>0).map(r=>r.h.id);if(!ids.length)return;const rest=Math.max(0,100-(t.cash||0)),each=Math.floor(rest/ids.length*10)/10;const n={cash:t.cash||0};ids.forEach((id,i)=>n[id]=i===0?Math.round((rest-each*(ids.length-1))*10)/10:each);S.targets=n;save();renderRebalance()},
  't-fix':()=>{const P=calc(),t=effTargets(P);let sum=t.cash||0;for(const r of P.rows)if(r.p.v>0)sum+=t[r.h.id]||0;const c=Math.round(((t.cash||0)+100-sum)*100)/100;if(c<0){toast('현금 비중이 모자라요. 다른 종목 비중을 줄여 주세요');return}S.targets={...t,cash:c};save();renderRebalance()},
