@@ -37,6 +37,8 @@ jobs:
       - run: python collector/rsi_alert_1m.py
         env:
           TEST: ${{ inputs.test }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT: ${{ vars.TELEGRAM_CHAT }}
           MINUTES: ${{ inputs.minutes || '70' }}
       - name: 알림 상태 저장
         if: always()

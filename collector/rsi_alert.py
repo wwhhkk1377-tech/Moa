@@ -1,9 +1,11 @@
 """5분봉 RSI(14)가 기준 이하이면 ntfy로 알림."""
 import json, os, sys, time, datetime as dt
 TOPIC = 'moa-65ed1bab73'
+import os as _o, sys as _s; _s.path.insert(0, _o.path.dirname(__file__))
 import pandas as pd, requests, yfinance as yf
 
 def notify(title, msg, prio=4):
+    import tg; tg.send(title, msg)
     requests.post('https://ntfy.sh/', json={'topic': TOPIC, 'title': title, 'message': msg, 'priority': prio,
                   'tags': ['chart_with_downwards_trend'], 'click': 'https://wwhhkk1377-tech.github.io/Moa/'}, timeout=20).raise_for_status()
 

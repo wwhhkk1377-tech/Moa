@@ -13,6 +13,7 @@ def rsi(c, n=14):
 
 NY = ZoneInfo('America/New_York')
 def notify(title, msg, prio=4):
+    import tg; tg.send(title, msg)
     requests.post('https://ntfy.sh/', json={'topic': TOPIC, 'title': title, 'message': msg, 'priority': prio,
                   'tags': ['zap'], 'click': 'https://wwhhkk1377-tech.github.io/Moa/'}, timeout=20).raise_for_status()
 
