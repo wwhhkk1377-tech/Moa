@@ -1,7 +1,7 @@
 """텔레그램으로 알림 보내기. TELEGRAM_TOKEN(비밀)과 TELEGRAM_CHAT(변수)을 써요. 대화방 번호가 없으면 봇에 온 최근 메시지에서 찾아요."""
 import os, sys, requests
 def chat_id(tok):
-    c = os.environ.get('TELEGRAM_CHAT', '').strip()
+    c = os.environ.get('TELEGRAM_CHAT', '').strip() or '8341180401'
     if c: return c
     me = requests.get(f'https://api.telegram.org/bot{tok}/getMe', timeout=20).json()
     print('getMe', me.get('ok'), (me.get('result') or {}).get('username'), me.get('description', ''))
