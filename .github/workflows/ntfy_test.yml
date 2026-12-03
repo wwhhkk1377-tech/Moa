@@ -1,0 +1,21 @@
+name: 알림 시험
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        default: '배너 시험이에요. 이게 보이면 연결 정상!'
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import json, urllib.request, os
+          body = json.dumps({'topic': 'moa-65ed1bab73', 'title': '줍줍 배너 시험', 'message': os.environ['MSG'], 'priority': 4, 'tags': ['bell']}).encode()
+          print(urllib.request.urlopen(urllib.request.Request('https://ntfy.sh/', data=body, headers={'Content-Type': 'application/json'})).read().decode())
+          PY
+        env:
+          MSG: ${{ inputs.message }}
