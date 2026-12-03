@@ -2,6 +2,7 @@
 import json, os, sys, time, datetime as dt
 from zoneinfo import ZoneInfo
 import pandas as pd, requests, yfinance as yf
+sys.path.insert(0, os.path.dirname(__file__)); from chain import weekend
 TOPIC = 'moa-65ed1bab73'
 
 def rsi(c, n=14):
@@ -43,7 +44,7 @@ end = time.time() + float(os.environ.get('MINUTES', '70')) * 60
 while time.time() < end:
     now = dt.datetime.now(dt.timezone.utc)
     if not is_open(now):
-        if now.astimezone(NY).time() >= dt.time(20, 0) or now.astimezone(NY).weekday() >= 5: break
+        if weekend(now): break
         time.sleep(30); continue
     t0 = time.time()
     for t in tickers:

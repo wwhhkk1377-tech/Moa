@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
   issues: write
   pages: write
   id-token: write
@@ -54,3 +55,8 @@ jobs:
           path: site
       - id: deploy
         uses: actions/deploy-pages@v4
+      - name: 시세·알림 깨우기
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python collector/chain.py kick quotes.yml rsi_alert.yml rsi_alert_1m.yml
