@@ -8,7 +8,7 @@ def notify(title, msg, prio=4):
                   'tags': ['chart_with_downwards_trend'], 'click': 'https://wwhhkk1377-tech.github.io/Moa/'}, timeout=20).raise_for_status()
 
 if os.environ.get('TEST') == 'true':
-    notify('모아 시험 알림', '모아 RSI 알림이 연결됐어요.', 3)
+    notify('줍줍 시험 알림', '줍줍 RSI 알림이 연결됐어요.', 3)
 state = json.load(open('state.json')) if os.path.exists('state.json') else {}
 
 def rsi(c, n=14):
