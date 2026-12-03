@@ -2,7 +2,8 @@ name: RSI 알림 (1분봉)
 
 on:
   schedule:
-    - cron: '7 13-20 * * 1-5'   # 장중 매시간 켜서 70분 동안 1분마다 확인
+    - cron: '7 8-23 * * 1-5'    # 프리장~애프터장 매시간 켜서 70분 동안 1분마다 확인
+    - cron: '7 0 * * 2-6'
   workflow_dispatch:
     inputs:
       test:

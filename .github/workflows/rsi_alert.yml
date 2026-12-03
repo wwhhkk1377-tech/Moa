@@ -2,7 +2,8 @@ name: RSI 알림
 
 on:
   schedule:
-    - cron: '*/5 13-21 * * 1-5'   # 미국 장중 5분마다 (GitHub 사정으로 늦어질 수 있어요)
+    - cron: '*/5 8-23 * * 1-5'    # 프리장~애프터장 5분마다 (GitHub 사정으로 늦어질 수 있어요)
+    - cron: '*/5 0 * * 2-6'
   workflow_dispatch:
     inputs:
       test:

@@ -11,6 +11,10 @@ if os.environ.get('TEST') == 'true':
     notify('줍줍 시험 알림', '줍줍 RSI 알림이 연결됐어요.', 3)
 state = json.load(open('state.json')) if os.path.exists('state.json') else {}
 
+def session(ts):
+    n = ts.tz_convert('America/New_York'); m = n.hour * 60 + n.minute
+    return '프리장' if m < 570 else '정규장' if m < 960 else '애프터장'
+
 def rsi(c, n=14):
     d = c.diff()
     g = d.clip(lower=0).ewm(alpha=1 / n, adjust=False, min_periods=n).mean()
@@ -23,7 +27,7 @@ for line in open('alerts.txt', encoding='utf-8'):
     parts = line.split()
     t, lim = parts[0].upper(), float(parts[1]) if len(parts) > 1 else 20.0
     try:
-        df = yf.download(t, period='5d', interval='5m', auto_adjust=False, prepost=False, progress=False)
+        df = yf.download(t, period='5d', interval='5m', auto_adjust=False, prepost=True, progress=False)
         c = (df['Close'].iloc[:, 0] if isinstance(df.columns, pd.MultiIndex) else df['Close']).dropna()
         if len(c) < 30: continue
         r = rsi(c)
@@ -32,7 +36,7 @@ for line in open('alerts.txt', encoding='utf-8'):
         print(t, round(v, 1), price, kst)
         was = state.get(t, False)
         if v <= lim and not was:
-            notify(f'{t} RSI {v:.0f} 과매도', f'{t} 5분봉 RSI {v:.1f} (기준 {lim:g} 이하) · 현재가 ${price:.2f} · {kst}')
+            notify(f'{t} RSI {v:.0f} 과매도', f'{t} 5분봉 RSI {v:.1f} · {session(ts)} (기준 {lim:g} 이하) · 현재가 ${price:.2f} · {kst}')
             state[t] = True
         elif v >= 30 and was:
             state[t] = False
