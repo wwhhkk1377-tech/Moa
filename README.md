@@ -5,3 +5,4 @@
 - 앱: https://wwhhkk1377-tech.github.io/moa/
 - 기본 종목: S&P 500, 나스닥 100 구성 종목 + `collector/etfs.txt`
 - 종목 추가: 앱에서 '추가 요청'을 누르거나 `tickers.txt`에 한 줄 추가
+시작
