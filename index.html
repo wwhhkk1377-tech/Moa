@@ -953,23 +953,26 @@ function parseHold(text){const out=[],lines=String(text||'').split(/\r?\n/);
   const RX=/^([A-Za-z0-9.\-]{1,12})[\s,]+([\d,]+(?:\.\d+)?)[\s,]+\$?([\d,]+(?:\.\d+)?)\s*$/,full=lines.map(l=>l.trim()).filter(Boolean);
   if(full.length&&full.every(l=>{const m=l.match(RX);return m&&(/[A-Za-z]/.test(m[1])||/^\d{6}$/.test(m[1]))})){for(const l of full){const m=l.match(RX),tk=keyOf(m[1]);out.push({name:tk,tk,cur:/^\d{6}$/.test(tk)?'KRW':'USD',qty:num(m[2]),avg:num(m[3]),price:null})}return out}
   // 2) 사진에서 복사한 글자: 종목명 줄(숫자) + 티커 줄(숫자)이 한 종목이에요
-  const G=new Map();let pend=[],cur=null;
+  const G=new Map(),NAME={},add=(t,a)=>{if(!G.has(t))G.set(t,[]);G.get(t).push(...a)};let pend=[],pname=null,cur=null;
   const fixN=w=>{if(!/^[\d,.]/.test(w))return w;const t=w.replace(/[łŁ]/g,'7').replace(/[Oo]/g,'0').replace(/[Il|]/g,'1');const m=t.match(/^[\d,]+(\.\d+)?/);return m&&m[0].length>=t.length-2?m[0]:w};
-  for(const ln of lines){let tk=null;const ns=[],hang=/[가-힣]/.test(ln);
-    if(/KOSPI|KOSDAQ|코스피|코스닥|나스닥|다우/.test(ln)){cur=null;pend=[];continue}
+  const STOP=/^(현금|신용|융자|대출|대주|예탁|담보)$/;
+  for(const ln of lines){let tk=null;const ns=[],words=[];
+    if(/KOSPI|KOSDAQ|코스피|코스닥|나스닥|다우|유의사항/.test(ln)){cur=null;pend=[];pname=null;continue}
     for(const raw of ln.split(/[\s|]+/)){let w=raw.trim().replace(/[()]/g,'');if(!w)continue;
       if(!tk&&w===w.toUpperCase()&&isTk(w)){tk=keyOf(w);continue}
-      if(/%$/.test(w)||/^[-−▲▼+]/.test(w))continue;w=fixN(w);const m=w.match(/^[\d,]+(\.\d+)?$/);if(!m)continue;const v=num(w);if(Number.isFinite(v)&&v>0)ns.push({v,dec:!!m[1]})}
-    if(tk){cur=tk;if(!G.has(tk))G.set(tk,[]);G.get(tk).push(...pend,...ns);pend=[]}
-    else if(hang&&ns.length)pend=ns;           // 종목명 줄의 숫자는 다음 티커 것
-    else if(cur&&ns.length)G.get(cur).push(...ns)}  // 숫자만 있는 줄은 앞 티커 것
+      if(/[가-힣]/.test(w)&&!STOP.test(w)){words.push(w);continue}
+      if(/%$/.test(w)||/^[-−▲▼+]/.test(w))continue;const w0=w;w=fixN(w);const m=w.match(/^[\d,]+(\.\d+)?$/);if(!m)continue;const v=num(w);if(Number.isFinite(v)&&v>0)ns.push({v,dec:!!m[1],bad:w!==w0})}
+    if(tk){if(pname)NAME[pname]=tk;add(tk,[...pend,...ns]);cur=tk;pend=[];pname=null}
+    else if(words.length){const nm=words.join('');if(NAME[nm]){cur=NAME[nm];add(cur,ns);pend=[];pname=null}else{cur=null;pend=ns;pname=nm}}  // 종목명 줄: 다음 티커까지의 숫자는 그 종목 것
+    else if(cur)add(cur,ns);else pend.push(...ns)}
   for(const[tk,ns]of G){const p=holdPrice(tk),near=(a,b,r)=>b>0&&Math.abs(a/b-1)<=r;
     const ints=ns.filter(n=>!n.dec&&n.v<1e7).map(n=>n.v),cnt={};ints.forEach(v=>cnt[v]=(cnt[v]||0)+1);
     const ds=ns.filter(n=>n.dec).map(n=>n.v);
-    let qty=ints.find(v=>cnt[v]>=2)??ints.find(q=>ds.some(a=>ds.some(c=>c!==a&&near(c,q*a,.002))))??(p?ints.find(q=>ds.some(a=>near(a,q*p,.03))):undefined)??null;
-    const decs=ns.filter(n=>n.dec).map(n=>n.v),okAvg=a=>!(qty&&p&&near(a,qty*p,.05))&&(!p||(a>p/40&&a<p*40));
+    const divQ=()=>{const c={};for(const a of ds)for(const b of ds){if(b<=a*1.5||(p&&!(a>p/40&&a<p*40)))continue;const q=b/a,r=Math.round(q);if(r>=2&&Math.abs(q-r)/r<5e-4)c[r]=(c[r]||0)+1}let best=null;for(const r in c)if(best==null||c[r]>c[best])best=+r;return best??undefined};  // 매입금액÷매입가 = 수량
+    let qty=ints.find(v=>cnt[v]>=2)??ints.find(q=>ds.some(a=>ds.some(c=>c!==a&&near(c,q*a,.002))))??divQ()??(p?ints.find(q=>ds.some(a=>near(a,q*p,.03))):undefined)??null;
+    const decs=ns.filter(n=>n.dec).map(n=>n.v),BAD=new Set(ns.filter(n=>n.bad).map(n=>n.v)),okAvg=a=>!(qty&&p&&near(a,qty*p,.05))&&(!p||(a>p/40&&a<p*40));
     let avg=qty?decs.find(a=>okAvg(a)&&decs.some(b=>b!==a&&near(b,qty*a,.003))):undefined;
-    if(avg!=null){const c=decs.find(b=>b!==avg&&near(b,qty*avg,.003));if(c)avg=Math.round(c/qty*1e4)/1e4}  // 매수금액÷수량으로 평단 보정
+    if(avg!=null&&BAD.has(avg)){const c=decs.find(b=>b!==avg&&!BAD.has(b)&&near(b,qty*avg,.003));if(c)avg=Math.round(c/qty*1e4)/1e4}  // 매수금액÷수량으로 평단 보정
     if(avg==null)avg=decs.find(a=>okAvg(a)&&!(p&&near(a,p,.002)))??decs.find(okAvg)??null;
     const price=p?decs.find(a=>a!==avg&&near(a,p,.15))??null:null;
     const x=REMOTE&&REMOTE.idx[rkey(tk)];out.push({name:x&&x.n||tk,tk,cur:x&&x.cur?x.cur:(/^\d{6}$/.test(tk)?'KRW':'USD'),qty,avg,price:null,shown:price})}
