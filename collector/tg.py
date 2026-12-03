@@ -3,7 +3,10 @@ import os, sys, requests
 def chat_id(tok):
     c = os.environ.get('TELEGRAM_CHAT', '').strip()
     if c: return c
+    me = requests.get(f'https://api.telegram.org/bot{tok}/getMe', timeout=20).json()
+    print('getMe', me.get('ok'), (me.get('result') or {}).get('username'), me.get('description', ''))
     r = requests.get(f'https://api.telegram.org/bot{tok}/getUpdates', timeout=20).json()
+    print('getUpdates', r.get('ok'), len(r.get('result', [])), r.get('description', ''))
     for u in reversed(r.get('result', [])):
         m = u.get('message') or u.get('my_chat_member') or {}
         if m.get('chat', {}).get('type') == 'private': return str(m['chat']['id'])
