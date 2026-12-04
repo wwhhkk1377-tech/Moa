@@ -35,7 +35,9 @@ jobs:
           TITLE: ${{ github.event.issue.title }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          git pull -q --rebase origin main || true
           echo "$TITLE" | sed 's/^add://' | tr ',; ' '\n\n\n' | tr '[:lower:]' '[:upper:]' | grep -E '^\^?[A-Z0-9][A-Z0-9.-]{0,14}$' >> tickers.txt || true
+          awk '!seen[$0]++' tickers.txt > t.tmp && mv t.tmp tickers.txt
           git config user.name "github-actions[bot]"; git config user.email "41898499+github-actions[bot]@users.noreply.github.com"
           git add tickers.txt && git commit -m "티커 추가: $TITLE" && git push || true
           gh issue close ${{ github.event.issue.number }} --comment "추가했어요. 몇 분 뒤 앱에서 다시 검색해 보세요." || true

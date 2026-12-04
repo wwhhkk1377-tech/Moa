@@ -1066,7 +1066,7 @@ function onSeg(name,v){switch(name){
   case'per':if(DET){DET.per=v;if(DET.rsi)drawRsi();else drawDetail()}break;
   case'h-cur':hPrev();break}}
 function mddSearch(q){const msg=$('#mdd-msg');const t=keyOf(q);if(!t)return;const k=rkey(q);
-  if(!k){if(msg)msg.innerHTML=`<b>${esc(t)}</b>는 아직 목록에 없어요. <a href="https://github.com/${REPO}/issues/new?title=${encodeURIComponent('add: '+t)}&body=${encodeURIComponent('앱에서 추가 요청')}" target="_blank" rel="noopener">추가 요청 ↗</a> (열린 화면에서 Submit을 누르면 몇 분 뒤 생겨요)`;return}
+  if(!k){if(msg)msg.innerHTML=`<b>${esc(t)}</b>는 아직 목록에 없어요. <a href="https://github.com/${REPO}/issues/new?title=${encodeURIComponent('add: '+t)}&body=${encodeURIComponent('앱에서 추가 요청')}" target="_blank" rel="noopener">추가 요청 ↗</a> (열린 화면에서 Submit을 누르면 10분 안에 생겨요)`;return}
   S.series[k]=rmeta(k);delete SER[k];failedSer.delete(k);S.mddKey=k;save();renderMdd()}
 document.addEventListener('submit',e=>{if(e.target&&e.target.id==='mdd-srch'){e.preventDefault();mddSearch(($('#mdd-q')||{}).value)}});
 const ACT={
