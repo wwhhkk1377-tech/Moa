@@ -6,9 +6,10 @@ sys.path.insert(0, os.path.dirname(__file__)); from chain import weekend
 TOPIC = 'moa-65ed1bab73'
 
 def rsi(c, n=14):
+    # 삼성증권 차트와 같은 방식(최근 n봉 단순평균, Cutler RSI)
     d = c.diff()
-    g = d.clip(lower=0).ewm(alpha=1 / n, adjust=False, min_periods=n).mean()
-    l = (-d.clip(upper=0)).ewm(alpha=1 / n, adjust=False, min_periods=n).mean()
+    g = d.clip(lower=0).rolling(n).mean()
+    l = (-d.clip(upper=0)).rolling(n).mean()
     return 100 - 100 / (1 + g / l)
 
 NY = ZoneInfo('America/New_York')
