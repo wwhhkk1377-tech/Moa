@@ -7,7 +7,7 @@ UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.3
 SKIP = re.compile(r'\b(warrant|right|unit|units|preferred|depositary|notes?|debentures?|trust preferred|acquisition corp)\b', re.I)
 
 def fetch(top=3000):
-    rows = requests.get(URL, headers=UA, timeout=60).json()['data']['rows']
+    rows = requests.get(URL, headers=UA, timeout=(30, 400)).json()['data']['rows']
     out = []
     for r in rows:
         t = (r.get('symbol') or '').strip().upper()

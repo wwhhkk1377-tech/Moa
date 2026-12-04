@@ -775,7 +775,7 @@ const MDD_KINDS=['price','index'];
 function pfmt(k,v){const u=infoOf(k).unit;return u==='$'?'$'+nf(v,2):u==='₩'?won(v):nf(v,2)}
 function renderMdd(){const v=$('#v-mdd');const keys=Object.keys(S.series).filter(k=>MDD_KINDS.includes(infoOf(k).kind));
   let h=`<div class="wrap"><div class="page-head"><h1>MDD · MRU</h1><p class="lede">해마다 고점에서 얼마나 떨어졌고(MDD), 저점에서 얼마나 올랐는지(MRU) 봐요.</p></div>`;
-  if(REMOTE)h+=`<form class="srch" id="mdd-srch" autocomplete="off"><input id="mdd-q" placeholder="티커 검색 (예: QQQ, NVDA)" autocapitalize="characters" spellcheck="false" list="mdd-list" aria-label="티커"><button class="btn primary" type="submit">조회</button></form><datalist id="mdd-list">${Object.values(REMOTE.idx).slice(0,1500).map(x=>`<option value="${esc(x.t)}">${esc(x.n)}</option>`).join('')}</datalist><p class="hint" id="mdd-msg" style="margin:8px 0 0">${esc(Object.keys(REMOTE.idx).length.toLocaleString())}개 종목 · 야후 일봉 종가 · 매일 아침 업데이트</p>`;
+  if(REMOTE)h+=`<form class="srch" id="mdd-srch" autocomplete="off"><input id="mdd-q" placeholder="티커 검색 (예: QQQ, NVDA)" autocapitalize="characters" spellcheck="false" list="mdd-list" aria-label="티커"><button class="btn primary" type="submit">조회</button></form><datalist id="mdd-list">${mddOpts('')}</datalist><p class="hint" id="mdd-msg" style="margin:8px 0 0">${esc(Object.keys(REMOTE.idx).length.toLocaleString())}개 종목 · 야후 일봉 종가 · 매일 아침 업데이트</p>`;
   if(!keys.length){v.innerHTML=h+(REMOTE?'':emptyData())+'</div>';return}
   const key=keys.includes(S.mddKey)?S.mddKey:keys.includes('NASDAQ100')?'NASDAQ100':keys[0];
   h+=`<div class="chips-row" role="group" aria-label="분석할 데이터">${keys.map(k=>`<button class="chip" type="button" data-act="mdd-key" data-k="${esc(k)}" aria-pressed="${k===key}">${esc(serName(k))}</button>`).join('')}<button class="chip add" type="button" data-act="import" data-ctx="mdd">+ 데이터</button></div>`;
@@ -1091,7 +1091,11 @@ document.addEventListener('click',e=>{const t=e.target;if(!(t instanceof Element
   const tab=t.closest('[data-tab]');if(tab){e.preventDefault();if(sheetCtx)closeSheet();go(tab.dataset.tab);return}
   const sb=t.closest('[data-seg] [data-v]');if(sb){const g=sb.closest('[data-seg]');for(const x of g.querySelectorAll('[data-v]'))x.setAttribute('aria-pressed',String(x===sb));onSeg(g.dataset.seg,sb.dataset.v);return}
   const a=t.closest('[data-act]');if(!a)return;const f=ACT[a.dataset.act];if(f){if(a.tagName!=='A')e.preventDefault();f(a,e)}});
-document.addEventListener('input',e=>{const t=e.target;if(!(t instanceof Element))return;
+function mddOpts(q){q=String(q||'').trim().toUpperCase();const all=Object.values(REMOTE.idx||{});let r;
+  if(!q)r=all.filter(x=>/^(QQQ|SPY|NVDA|AAPL|MSFT|TSLA|IREN|BTC-USD|\^NDX|\^GSPC)$/.test(x.t));
+  else{const a=[],b=[],c=[];for(const x of all){const t=x.t.toUpperCase(),n=String(x.n||'').toUpperCase();if(t===q)a.push(x);else if(t.startsWith(q))b.push(x);else if(n.includes(q))c.push(x)}b.sort((x,y)=>x.t.length-y.t.length);r=a.concat(b,c)}
+  return r.slice(0,40).map(x=>`<option value="${esc(x.t)}">${esc(x.n)}</option>`).join('')}
+document.addEventListener('input',e=>{const t=e.target;if(!(t instanceof Element))return;if(t.id==='mdd-q'){const l=$('#mdd-list');if(l)l.innerHTML=mddOpts(t.value)}
   if(t.dataset.t!=null){const P=calc();if(!Object.keys(S.targets).length)S.targets=effTargets(P);let v=num(t.value);S.targets[t.dataset.t]=Number.isFinite(v)?clamp(v,0,100):0;rbUpdate();saveSoon();return}
   if(t.id==='rb-dep'){const v=num(t.value);S.rb.dep=Number.isFinite(v)&&v>0?v:0;rbUpdate();saveSoon();return}
   if(t.id&&t.id.indexOf('h-')===0)hPrev();if(t.id==='imp-tk'){impLinks();if(IMP&&IMP.items.length)for(const el of $$('[data-impkey]'))if(!el.dataset.touched)el.value=keyOf(t.value)}

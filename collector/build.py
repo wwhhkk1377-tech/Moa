@@ -32,18 +32,33 @@ def universe():
                     break
         except Exception as e:
             print('universe source failed', url, e, file=sys.stderr)
+    try:  # 러셀 3000 (시가총액 상위 3,000개)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import r3000
+        r = r3000.fetch()
+        print('r3000', len(r))
+        if len(r) < 2000: raise RuntimeError('too few')
+        for t, n in r.items():
+            if names.get(t, t) == t: names[t] = n
+    except Exception as e:  # 실패하면 지난번 목록을 그대로 써요
+        print('r3000 failed', e, file=sys.stderr)
+        try:
+            for x in requests.get('https://wwhhkk1377-tech.github.io/Moa/data/index.json', timeout=60).json()['tickers']:
+                names.setdefault(x['t'], x.get('n') or x['t'])
+        except Exception as e2:
+            print('previous index failed', e2, file=sys.stderr)
     return names
 
 def ymd(idx):
     return [int(d.strftime('%Y%m%d')) for d in idx]
 
-def fetch_prices(tickers):
+def fetch_prices(tickers, period='max', size=40):
     got = {}
-    for i in range(0, len(tickers), 40):
-        batch = tickers[i:i + 40]
+    for i in range(0, len(tickers), size):
+        batch = tickers[i:i + size]
         for attempt in range(3):
             try:
-                df = yf.download(batch, period='max', interval='1d', auto_adjust=False, actions=False,
+                df = yf.download(batch, period=period, interval='1d', auto_adjust=False, actions=False,
                                  group_by='ticker', threads=True, progress=False)
                 break
             except Exception as e:
@@ -53,7 +68,7 @@ def fetch_prices(tickers):
             try:
                 s = (df[t]['Close'] if isinstance(df.columns, pd.MultiIndex) else df['Close']).dropna()
                 s = s[s > 0]
-                if len(s) >= 2: got[t] = s
+                if len(s) >= (2 if period == 'max' else 1): got[t] = s
             except Exception:
                 pass
         time.sleep(1.5)
@@ -62,14 +77,53 @@ def fetch_prices(tickers):
 def main():
     names = universe()
     print('universe', len(names))
-    px = fetch_prices(sorted(names))
+    # 지난번 받아 둔 데이터(캐시)가 있으면 최근 한 달만 받아 이어 붙여요. 분할 등으로 과거 값이 바뀌면 전체를 다시 받아요.
+    old = {}
+    for t in names:
+        f = os.path.join(OUT, 'px', fname(t) + '.json')
+        if os.path.exists(f):
+            try:
+                o = json.load(open(f))
+                if o.get('d') and len(o['d']) == len(o['c']): old[t] = o
+            except Exception:
+                pass
+    cutoff = int((dt.date.today() - dt.timedelta(days=25)).strftime('%Y%m%d'))
+    recent = sorted(t for t in names if t in old and old[t]['d'][-1] >= cutoff)
+    full = sorted(t for t in names if t not in recent)
+    print('cached', len(old), 'recent', len(recent), 'full', len(full))
+    data = {}
+    for t, s in fetch_prices(recent, '1mo', 150).items():
+        o, nd, nc = old[t], ymd(s.index), [round(float(v), 4) for v in s.values]
+        last = o['d'][-1]
+        if last in nd:
+            a_, b_ = o['c'][-1], nc[nd.index(last)]
+            if a_ > 0 and abs(b_ / a_ - 1) > 0.003:  # 분할·조정으로 과거 값이 달라짐
+                full.append(t); continue
+        k = next((i for i, x in enumerate(nd) if x > last), len(nd))
+        data[t] = (o['d'] + nd[k:], o['c'] + nc[k:])
+    for t in recent:  # 이번에 못 받았으면 지난 값이라도 유지
+        if t not in data and t not in full: data[t] = (old[t]['d'], old[t]['c'])
+    print('full download', len(full))
+    got = fetch_prices(sorted(set(full)))
+    miss = [t for t in full if t not in got]
+    if miss and len(miss) < 400:  # 한 번 더
+        time.sleep(20); got.update(fetch_prices(miss, 'max', 20))
+    for t, s in got.items():
+        data[t] = (ymd(s.index), [round(float(v), 4) for v in s.values])
+    for t in full:
+        if t not in data and t in old: data[t] = (old[t]['d'], old[t]['c'])
+    px = data
     print('downloaded', len(px))
     index = []
-    for t, s in px.items():
-        d, c = ymd(s.index), [round(float(v), 4) for v in s.values]
+    keep = set()
+    for t, (d, c) in px.items():
+        if len(d) < 2: continue
+        keep.add(fname(t) + '.json')
         json.dump({'t': t, 'd': d, 'c': c}, open(os.path.join(OUT, 'px', fname(t) + '.json'), 'w'), separators=(',', ':'))
         index.append({'t': t, 'n': names.get(t, t), 'f': d[0], 'l': d[-1], 'lc': c[-1], 'pc': c[-2], 'p': 'data/px/' + fname(t) + '.json',
                       'cur': 'KRW' if t.endswith(('.KS', '.KQ')) or t in ('^KS11', '^KQ11') else 'USD'})
+    for f in os.listdir(os.path.join(OUT, 'px')):  # 목록에서 빠진 종목 파일 정리
+        if f not in keep: os.remove(os.path.join(OUT, 'px', f))
     index.sort(key=lambda x: x['t'])
     # macro: FRED + CNN fear & greed
     series = {}
