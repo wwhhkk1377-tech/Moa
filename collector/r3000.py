@@ -4,9 +4,13 @@ URL = 'https://www.ishares.com/us/products/239714/ishares-russell-3000-etf/14672
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36'}
 
 def fetch():
-    txt = requests.get(URL, headers=UA, timeout=60).text
-    lines = txt.splitlines()
-    start = next(i for i, l in enumerate(lines) if l.startswith('Ticker,'))
+    r = requests.get(URL, headers=UA, timeout=60)
+    txt = r.content.decode('utf-8-sig', 'replace')
+    lines = [l.replace('\xa0', ' ') for l in txt.splitlines()]
+    hit = [i for i, l in enumerate(lines) if l.replace('"', '').startswith('Ticker,')]
+    if not hit:
+        print('status', r.status_code, r.headers.get('content-type'), len(txt), repr(txt[:300]), file=sys.stderr); raise SystemExit('no header')
+    start = hit[0]
     names, alt = {}, {}
     for row in csv.DictReader(io.StringIO('\n'.join(lines[start:]))):
         t = (row.get('Ticker') or '').strip().upper()
