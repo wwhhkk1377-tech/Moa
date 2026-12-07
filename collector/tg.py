@@ -11,8 +11,9 @@ def chat_id(tok):
         m = u.get('message') or u.get('my_chat_member') or {}
         if m.get('chat', {}).get('type') == 'private': return str(m['chat']['id'])
     return None
-def send(title, msg, loud=True):
-    tok = os.environ.get('TELEGRAM_TOKEN', '').strip()
+def send(title, msg, loud=True, kind='rsi'):
+    # 가격 알림은 가격 전용 봇(TELEGRAM_TOKEN_PRICE)이 있으면 그 방으로, 없으면 기본 봇으로
+    tok = (os.environ.get('TELEGRAM_TOKEN_PRICE', '').strip() if kind == 'price' else '') or os.environ.get('TELEGRAM_TOKEN', '').strip()
     if not tok: return False
     try:
         c = chat_id(tok)
@@ -22,5 +23,7 @@ def send(title, msg, loud=True):
     except Exception as e:
         print('telegram fail', e, file=sys.stderr); return False
 if __name__ == '__main__':
+    if os.environ.get('TELEGRAM_TOKEN_PRICE'):
+        send('💰 줍줍 가격 알림방 시험', '가격 알림은 이제 이 방으로 와요!', kind='price')
     ok = send(sys.argv[1] if len(sys.argv) > 1 else '🔔 줍줍 텔레그램 시험', sys.argv[2] if len(sys.argv) > 2 else '이 메시지가 보이면 텔레그램 알림 연결 성공이에요!')
     sys.exit(0 if ok else 1)
