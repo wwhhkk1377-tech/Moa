@@ -60,7 +60,7 @@ while time.time() < end:
             if t in lims:
                 lim, was = lims[t], state.get(t, False)
                 if v <= lim and not was:
-                    notify(f'{t} 1분봉 RSI {v:.0f}', f'{t} 1분봉 RSI {v:.1f} · {session(ts)} (기준 {lim:g} 이하) · 현재가 ${price:.2f} · {kst}')
+                    notify(f'{t} ${price:.2f} · 1분 RSI {v:.1f}', f'{session(ts)} · {kst} · 기준 {lim:g} 이하')
                     state[t] = True
                 elif v >= 30 and was:
                     state[t] = False
@@ -68,7 +68,7 @@ while time.time() < end:
                 if pt != t: continue
                 k = f'{t}@{lv:g}'; was = state.get(k, False)
                 if price <= lv and not was:
-                    notify(f'{t} ${price:.2f} · ${lv:g} 이하', f'{t} 현재가 ${price:.2f} (알림 가격 ${lv:g} 이하) · {session(ts)} · {kst}', 5)
+                    notify(f'{t} ${price:.2f} · ${lv:g} 도달', f'{session(ts)} · {kst}', 5)
                     state[k] = True
                 elif price >= lv * 1.03 and was:  # 3% 위로 올라가면 다시 대기
                     state[k] = False

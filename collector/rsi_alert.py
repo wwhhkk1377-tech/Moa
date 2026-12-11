@@ -39,7 +39,7 @@ for line in open('alerts.txt', encoding='utf-8'):
         print(t, round(v, 1), price, kst)
         was = state.get(t, False)
         if v <= lim and not was:
-            notify(f'{t} RSI {v:.0f} 과매도', f'{t} 5분봉 RSI {v:.1f} · {session(ts)} (기준 {lim:g} 이하) · 현재가 ${price:.2f} · {kst}')
+            notify(f'{t} ${price:.2f} · 5분 RSI {v:.1f}', f'{session(ts)} · {kst} · 기준 {lim:g} 이하')
             state[t] = True
         elif v >= 30 and was:
             state[t] = False
