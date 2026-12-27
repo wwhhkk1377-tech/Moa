@@ -139,6 +139,8 @@ h2 small{font-size:15px;color:var(--ink3);font-weight:650;margin-left:3px}
 a.row{color:inherit;text-decoration:none}
 .bmon{margin:22px 0 6px;font-size:13px;font-weight:700;color:var(--ink3)}
 .bnew{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:var(--acc);color:#fff;font-size:11px;font-weight:700;vertical-align:2px}
+.bnote{display:flex;align-items:center;gap:12px;margin:14px 0 4px;padding:14px 16px;border:1px solid var(--line,#e4e4ea);border-radius:14px;color:inherit;text-decoration:none}
+.bnote .bt{flex:1;min-width:0}.bnote b{display:block;font-size:16px}.bnote small{color:var(--ink3);font-size:13px}
 .bpdf{font-size:13px;font-weight:700;color:var(--acc-ink)}
 .nm b{display:block;font-size:16px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nm small{display:block;font-size:13px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -955,7 +957,7 @@ let BRIEF=null,briefLoading=false;
 async function loadBrief(){if(briefLoading)return;briefLoading=true;try{const r=await fetch('briefings/index.json',{cache:'no-cache'});BRIEF=r.ok?await r.json():{items:[]}}catch(e){BRIEF={items:[]}}briefLoading=false;if(cur==='brief')renderBrief()}
 function renderBrief(){const v=$('#v-brief');if(!BRIEF){v.innerHTML='<div class="wrap"><div class="page-head"><h1>데일리 브리핑</h1></div><p class="loading">불러오는 중…</p></div>';loadBrief();return}
   const its=(BRIEF.items||[]).slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0),today=dISO(tInt());const W='일월화수목금토';
-  let h=`<div class="wrap"><div class="page-head"><h1>데일리 브리핑</h1><p class="lede">매일 아침 미국증시 모닝 브리핑 · 누르면 PDF가 열려요</p></div>`;
+  let h=`<div class="wrap"><div class="page-head"><h1>데일리 브리핑</h1><p class="lede">매일 아침 미국증시 모닝 브리핑 · 누르면 PDF가 열려요</p></div><a class="bnote" href="https://claude.ai/artifact/WZu37ypfEqwwoNUpTiWHWN" target="_blank" rel="noopener"><span aria-hidden="true">📖</span><span class="bt"><b>세상학개론 노트</b><small>작가님 투자일기 정리 · 공부용</small></span><span class="bpdf">열기 ›</span></a>`;
   if(!its.length)h+='<div class="empty"><p>아직 올라온 브리핑이 없어요.</p></div>';
   let mon='';for(const it of its){const [y,m,d]=it.date.split('-'),dt=new Date(+y,+m-1,+d),mk=y+'년 '+(+m)+'월';
     if(mk!==mon){if(mon)h+='</ul>';h+=`<h3 class="bmon">${esc(mk)}</h3><ul class="ledger">`;mon=mk}
