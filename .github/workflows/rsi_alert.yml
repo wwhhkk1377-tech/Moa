@@ -36,6 +36,8 @@ jobs:
         env:
           TEST: ${{ inputs.test }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
           TELEGRAM_TOKEN_PRICE: ${{ secrets.TELEGRAM_TOKEN_PRICE }}
           TELEGRAM_CHAT: ${{ vars.TELEGRAM_CHAT }}
       - name: 알림 상태 저장

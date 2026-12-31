@@ -1,17 +1,13 @@
 import time, pandas as pd, kis
-print('keys', kis.ready()); kis.token(); print('token ok')
-print('now', pd.Timestamp.now(tz='America/New_York').strftime('%m-%d %H:%M:%S ET'))
-for ex in ('NAS', 'BAQ'):
-    for n in (1, 5):
-        time.sleep(1)
-        try:
-            c = kis.minutes('IREN', ex, n)
-            print(ex, n, 'n=', len(c), '' if c.empty else f'{c.index[0]} ~ {c.index[-1]} last {c.iloc[-1]}')
-            if n == 1 and len(c): print(c.tail(4).to_string()); print('max gap(min)', c.index.to_series().diff().max())
-        except Exception as e: print(ex, n, 'ERR', e)
-try:
-    import yfinance as yf
-    d = yf.download('IREN', period='1d', interval='1m', auto_adjust=False, prepost=True, progress=False)['Close'].iloc[:, 0].dropna()
-    d.index = d.index.tz_convert('America/New_York'); a = kis.minutes('IREN', 'NAS', 1)
-    print(pd.DataFrame({'kis': a, 'yahoo': d}).dropna().tail(8).to_string())
-except Exception as e: print('yahoo cmp', e)
+kis.token(); print('token ok')
+for n in (1, 5):
+    c = kis.day_bars('IREN', n); d = c.diff()
+    r = 100 - 100 / (1 + d.clip(lower=0).rolling(14).mean() / (-d.clip(upper=0)).rolling(14).mean())
+    b = r[[kis.session(t) == '주간거래' for t in r.index]]
+    print(n, 'bars', len(c), 'day', len(b), 'min RSI', round(b.min(), 1), 'n<=20:', int((b <= 20).sum()), 'crossings:', int(((b <= 20) & (b.shift() > 20)).sum()))
+bad = []
+for t in [l.strip() for l in open('day_tickers.txt') if l.strip() and l[0] != '#']:
+    try: e = kis.exchange(t); m = len(kis.minutes(t, kis.DAY[e], 1, 5)); (m or bad.append(t + ':no-day'))
+    except Exception as x: bad.append(f'{t}:{x}')
+    time.sleep(0.15)
+print('bad', bad)

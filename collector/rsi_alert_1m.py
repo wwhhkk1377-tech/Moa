@@ -22,9 +22,8 @@ def is_open(now):
     n = now.astimezone(NY)
     return n.weekday() < 5 and dt.time(4, 0) <= n.time() < dt.time(20, 0)
 
-def session(ts):
-    n = ts.tz_convert('America/New_York'); m = n.hour * 60 + n.minute
-    return '프리장' if m < 570 else '정규장' if m < 960 else '애프터장'
+import kis
+from kis import session
 
 alerts = []
 for line in open('alerts_1m.txt', encoding='utf-8'):
@@ -45,14 +44,19 @@ if os.environ.get('TEST') == 'true':
 end = time.time() + float(os.environ.get('MINUTES', '70')) * 60
 while time.time() < end:
     now = dt.datetime.now(dt.timezone.utc)
-    if not is_open(now):
+    day = kis.ready() and kis.is_day(now)
+    if not (is_open(now) or day):
         if weekend(now): break
         time.sleep(30); continue
     t0 = time.time()
     for t in tickers:
         try:
-            df = yf.download(t, period='5d', interval='1m', auto_adjust=False, prepost=True, progress=False)
-            c = (df['Close'].iloc[:, 0] if isinstance(df.columns, pd.MultiIndex) else df['Close']).dropna()
+            if day:  # 한국 낮 시간(주간거래)은 한국투자증권 시세
+                c = kis.day_bars(t, 1)
+                if not kis.fresh(c): continue
+            else:
+                df = yf.download(t, period='5d', interval='1m', auto_adjust=False, prepost=True, progress=False)
+                c = (df['Close'].iloc[:, 0] if isinstance(df.columns, pd.MultiIndex) else df['Close']).dropna()
             if len(c) < 30: continue
             v, price, ts = float(rsi(c).iloc[-1]), float(c.iloc[-1]), c.index[-1]
             kst = ts.tz_convert('Asia/Seoul').strftime('%m.%d %H:%M')

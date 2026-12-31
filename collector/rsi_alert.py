@@ -13,9 +13,9 @@ if os.environ.get('TEST') == 'true':
     notify('줍줍 시험 알림', '줍줍 RSI 알림이 연결됐어요.', 3)
 state = json.load(open('state.json')) if os.path.exists('state.json') else {}
 
-def session(ts):
-    n = ts.tz_convert('America/New_York'); m = n.hour * 60 + n.minute
-    return '프리장' if m < 570 else '정규장' if m < 960 else '애프터장'
+import kis
+from kis import session
+DAY = kis.ready() and kis.is_day()
 
 def rsi(c, n=14):
     # 삼성증권 차트와 같은 방식(최근 n봉 단순평균, Cutler RSI)
@@ -30,8 +30,12 @@ for line in open('alerts.txt', encoding='utf-8'):
     parts = line.split()
     t, lim = parts[0].upper(), float(parts[1]) if len(parts) > 1 else 20.0
     try:
-        df = yf.download(t, period='5d', interval='5m', auto_adjust=False, prepost=True, progress=False)
-        c = (df['Close'].iloc[:, 0] if isinstance(df.columns, pd.MultiIndex) else df['Close']).dropna()
+        if DAY:  # 한국 낮 시간(주간거래)은 한국투자증권 시세
+            c = kis.day_bars(t, 5)
+            if not kis.fresh(c, 20): print(t, '새 체결 없음'); continue
+        else:
+            df = yf.download(t, period='5d', interval='5m', auto_adjust=False, prepost=True, progress=False)
+            c = (df['Close'].iloc[:, 0] if isinstance(df.columns, pd.MultiIndex) else df['Close']).dropna()
         if len(c) < 30: continue
         r = rsi(c)
         v, price, ts = float(r.iloc[-1]), float(c.iloc[-1]), c.index[-1]

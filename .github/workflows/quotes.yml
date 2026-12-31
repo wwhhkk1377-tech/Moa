@@ -28,6 +28,8 @@ jobs:
       - name: 10분마다 시세 올리기 (약 65분)
         env:
           PUSH_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+          KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+          KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
         run: python collector/loop.py 600 65 bash collector/push_quotes.sh
       - name: 다음 실행 이어가기
         if: always()
