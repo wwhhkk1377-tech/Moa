@@ -9,5 +9,5 @@ bad = []
 for t in [l.strip() for l in open('day_tickers.txt') if l.strip() and l[0] != '#']:
     try: e = kis.exchange(t); m = len(kis.minutes(t, kis.DAY[e], 1, 5)); (m or bad.append(t + ':no-day'))
     except Exception as x: bad.append(f'{t}:{x}')
-    time.sleep(0.15)
+    time.sleep(0.4)
 print('bad', bad)

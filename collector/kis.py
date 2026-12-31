@@ -31,10 +31,13 @@ def token():
 def minutes(symb, excd='NAS', nmin=1, nrec=120):
     """excd: NAS/NYS/AMS(정규·프리·애프터), BAQ/BAY/BAA(주간거래). 종가 Series(미 동부 시각)를 돌려줘요."""
     k, s = _creds()
-    r = requests.get(BASE + '/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice', timeout=20,
-        headers={'authorization': 'Bearer ' + token(), 'appkey': k, 'appsecret': s, 'tr_id': 'HHDFS76950200', 'custtype': 'P'},
-        params={'AUTH': '', 'EXCD': excd, 'SYMB': symb, 'NMIN': str(nmin), 'PINC': '1', 'NEXT': '', 'NREC': str(nrec), 'FILL': '', 'KEYB': ''})
-    j = r.json()
+    for i in range(8):  # 초당 횟수 제한(EGW00201)에 걸리면 잠깐 쉬고 다시
+        r = requests.get(BASE + '/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice', timeout=20,
+            headers={'authorization': 'Bearer ' + token(), 'appkey': k, 'appsecret': s, 'tr_id': 'HHDFS76950200', 'custtype': 'P'},
+            params={'AUTH': '', 'EXCD': excd, 'SYMB': symb, 'NMIN': str(nmin), 'PINC': '1', 'NEXT': '', 'NREC': str(nrec), 'FILL': '', 'KEYB': ''})
+        j = r.json()
+        if j.get('msg_cd') != 'EGW00201': break
+        time.sleep(0.5 + 0.3 * i)
     if j.get('rt_cd') != '0': raise RuntimeError(f"KIS 조회 실패 {r.status_code} {j.get('msg_cd')} {j.get('msg1')}")
     rows = [x for x in (j.get('output2') or []) if x.get('last') and x.get('kymd')]
     if not rows: return pd.Series(dtype=float)
@@ -59,13 +62,13 @@ def exchange(t):
     if t not in _ex:
         for e in DAY:
             if len(minutes(t, e, 5, 10)): _ex[t] = e; break
-            time.sleep(0.1)
+            time.sleep(0.3)
         else: raise RuntimeError(f'{t} 거래소를 못 찾음')
     return _ex[t]
 
 def day_bars(t, nmin):
     """직전 애프터장 봉 뒤에 주간거래 봉을 이어 붙여요(장 시작 직후에도 RSI가 나오게)."""
-    e = exchange(t); a = minutes(t, e, nmin); time.sleep(0.1); b = minutes(t, DAY[e], nmin)
+    e = exchange(t); a = minutes(t, e, nmin); time.sleep(0.3); b = minutes(t, DAY[e], nmin)
     parts = [x for x in (a, b) if len(x)]
     c = pd.concat(parts).sort_index()
     return c[~c.index.duplicated(keep='last')]

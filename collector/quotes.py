@@ -35,7 +35,7 @@ if kis.ready():
                 ts = int(c.index[-1].timestamp())
                 if t not in q or ts > q[t][1]: q[t] = [round(float(c.iloc[-1]), 4), ts]; n += 1
         except Exception as ex: print('kis', t, ex, file=sys.stderr)
-        time.sleep(0.15)
+        time.sleep(0.4)
     print('kis quotes', n)
 # 지난번 값이 더 최근이면 유지 (예: 주간거래 가격이 전날 정규장 종가로 되돌아가지 않게)
 try:
