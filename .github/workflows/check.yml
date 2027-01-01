@@ -12,7 +12,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: pip install -q yfinance pandas requests && python collector/${{ inputs.script }}
+      - run: pip install -q yfinance pandas requests cryptography && python collector/${{ inputs.script }}
         env:
           KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
           KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+          KIS_GH: ${{ github.token }}

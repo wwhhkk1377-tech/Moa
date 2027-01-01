@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install yfinance pandas requests
+      - run: pip install yfinance pandas requests cryptography
       - uses: actions/checkout@v4
         with:
           sparse-checkout: collector
@@ -30,6 +30,8 @@ jobs:
           PUSH_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
           KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
           KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+          KIS_GH: ${{ github.token }}
+          KIS_WAIT: '45'
         run: python collector/loop.py 600 65 bash collector/push_quotes.sh
       - name: 다음 실행 이어가기
         if: always()

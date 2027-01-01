@@ -1,9 +1,10 @@
 """한국투자증권 Open API: 해외주식 분봉 '조회' 전용. 주문 기능은 넣지 않아요.
-접근 토큰은 실행이 끝나면 사라지는 임시 폴더(RUNNER_TEMP)에만 두고 로그·저장소·캐시에는 남기지 않아요(공개 저장소)."""
-import datetime as dt, json, os, time
+접근 토큰은 하루 1회 발급이 원칙이라 모든 작업이 하나를 나눠 써요. 저장소가 공개라서 kis-token 브랜치에는
+앱 시크릿에서 만든 키로 암호화한 값만 두고, 로그에는 남기지 않아요."""
+import base64, datetime as dt, hashlib, json, os, sys, time
 import pandas as pd, requests
 BASE = 'https://openapi.koreainvestment.com:9443'
-_tok = {'v': None, 'exp': 0}
+_tok = {'v': None, 'exp': 0, 'iat': 0}
 
 def ready():
     return bool(os.environ.get('KIS_APP_KEY', '').strip() and os.environ.get('KIS_APP_SECRET', '').strip())
@@ -11,22 +12,60 @@ def ready():
 def _creds():
     return os.environ['KIS_APP_KEY'].strip(), os.environ['KIS_APP_SECRET'].strip()
 
-def token():
-    if _tok['v'] and time.time() < _tok['exp']: return _tok['v']
-    f = os.path.join(os.environ['RUNNER_TEMP'], 'kis_token.json') if os.environ.get('RUNNER_TEMP') else None
+REPO_API = 'https://api.github.com/repos/' + os.environ.get('GITHUB_REPOSITORY', 'wwhhkk1377-tech/Moa') + '/contents/token.enc'
+
+def _box():
+    from cryptography.fernet import Fernet
+    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(b'jupjup-kis-token:' + ':'.join(_creds()).encode()).digest()))
+
+def _gh():
+    return {'Authorization': 'Bearer ' + os.environ['KIS_GH'], 'Accept': 'application/vnd.github+json'}
+
+def _load():
+    """(저장된 토큰, 파일 sha). 없거나 못 풀면 (None, sha). 저장소를 못 읽으면 예외."""
+    r = requests.get(REPO_API, headers=_gh(), params={'ref': 'kis-token', 't': int(time.time())}, timeout=20)
+    if r.status_code == 404: return None, None
+    r.raise_for_status(); j = r.json()
+    try: return json.loads(_box().decrypt(base64.b64decode(j['content']))), j['sha']
+    except Exception: return None, j['sha']
+
+def _mask(v):
+    if os.environ.get('GITHUB_ACTIONS'): print('::add-mask::' + v, flush=True)
+
+def _use(o):
+    _mask(o['v']); _tok.update(v=o['v'], exp=o['exp'], iat=o['iat'])
+    f = _file()
+    if f:
+        with os.fdopen(os.open(f, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as h: json.dump(o, h)
+    return o['v']
+
+def _file():
+    return os.path.join(os.environ['RUNNER_TEMP'], 'kis_token.json') if os.environ.get('RUNNER_TEMP') else None
+
+def token(bad=None):
+    """bad: 서버가 거절한 토큰. 그것과 다른 토큰을 찾고, 없을 때만 새로 발급해요."""
+    ok = lambda o: o and o['v'] != bad and time.time() < o['exp']
+    if ok(_tok if _tok['v'] else None): return _tok['v']
+    f = _file()
     if f and os.path.exists(f):
-        _tok.update(json.load(open(f)))
-        if time.time() < _tok['exp']: return _tok['v']
+        o = json.load(open(f))
+        if ok(o): return _use(o)
+    o, sha = _load()
+    if not ok(o) and os.environ.get('KIS_WAIT'):  # 여러 작업이 동시에 발급하지 않게 조금 기다렸다 다시 확인
+        time.sleep(float(os.environ['KIS_WAIT'])); o, sha = _load()
+    if ok(o): return _use(o)
+    if o and time.time() - o['iat'] < 1800: raise RuntimeError('방금 발급한 토큰이 거절됨. 30분 뒤 다시 시도')
     k, s = _creds()
     r = requests.post(BASE + '/oauth2/tokenP', json={'grant_type': 'client_credentials', 'appkey': k, 'appsecret': s}, timeout=20)
     j = r.json()
     if 'access_token' not in j: raise RuntimeError(f"KIS 토큰 실패 {r.status_code} {j.get('error_code')} {j.get('error_description')}")
-    if os.environ.get('GITHUB_ACTIONS'): print('::add-mask::' + j['access_token'], flush=True)
-    # 6시간 안에 다시 받으면 같은 토큰이 와서 남은 시간이 짧을 수 있어요. 한 번 실행은 80분 이내라 2시간만 써요.
-    _tok.update(v=j['access_token'], exp=time.time() + min(int(j.get('expires_in', 3600)), 2 * 3600))
-    if f:
-        with os.fdopen(os.open(f, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as h: json.dump(_tok, h)
-    return _tok['v']
+    _mask(j['access_token']); now = time.time()
+    o = {'v': j['access_token'], 'iat': now, 'exp': now + int(j.get('expires_in', 3600)) - 900}
+    body = {'message': 'token', 'branch': 'kis-token', 'content': base64.b64encode(_box().encrypt(json.dumps(o).encode())).decode()}
+    if sha: body['sha'] = sha
+    w = requests.put(REPO_API, headers=_gh(), json=body, timeout=20)
+    print('KIS 토큰 새로 발급, 저장', w.status_code, f"{(o['exp'] - now) / 3600:.1f}시간", file=sys.stderr, flush=True)
+    return _use(o)
 
 def minutes(symb, excd='NAS', nmin=1, nrec=120):
     """excd: NAS/NYS/AMS(정규·프리·애프터), BAQ/BAY/BAA(주간거래). 종가 Series(미 동부 시각)를 돌려줘요."""
@@ -36,6 +75,8 @@ def minutes(symb, excd='NAS', nmin=1, nrec=120):
             headers={'authorization': 'Bearer ' + token(), 'appkey': k, 'appsecret': s, 'tr_id': 'HHDFS76950200', 'custtype': 'P'},
             params={'AUTH': '', 'EXCD': excd, 'SYMB': symb, 'NMIN': str(nmin), 'PINC': '1', 'NEXT': '', 'NREC': str(nrec), 'FILL': '', 'KEYB': ''})
         j = r.json()
+        if j.get('msg_cd') in ('EGW00121', 'EGW00123') and i < 2:  # 토큰 만료·무효
+            token(bad=_tok['v']); continue
         if j.get('msg_cd') != 'EGW00201': break
         time.sleep(0.5 + 0.3 * i)
     if j.get('rt_cd') != '0': raise RuntimeError(f"KIS 조회 실패 {r.status_code} {j.get('msg_cd')} {j.get('msg1')}")

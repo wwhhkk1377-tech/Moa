@@ -33,13 +33,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -q yfinance pandas requests
+      - run: pip install -q yfinance pandas requests cryptography
       - run: python collector/rsi_alert_1m.py
         env:
           TEST: ${{ inputs.test }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
           KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+          KIS_GH: ${{ github.token }}
           TELEGRAM_TOKEN_PRICE: ${{ secrets.TELEGRAM_TOKEN_PRICE }}
           TELEGRAM_CHAT: ${{ vars.TELEGRAM_CHAT }}
           MINUTES: ${{ inputs.minutes || '70' }}
